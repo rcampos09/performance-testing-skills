@@ -171,6 +171,18 @@ Improved `open()` error distinction, import ordering, TS setup, and modular trig
 
 ## performance-testing-strategy
 
+### [1.4] — 2026-12-22 (standards alignment + formulas checked by measurement)
+
+Test-type parameters were compared with the Grafana k6 test-type documentation, and the throughput formulas were checked with a closed-model test against a 500 ms endpoint.
+- **Throughput formula was wrong:** it ignored response time. For 100 users, 5 requests per iteration, 2 s think time and 0.5 s responses it gave 50 RPS; the correct figure is 40 RPS (`users × requests ÷ Σ(response + think)`). Measured: 20 users, 1 s think time, 0.5 s responses produced 13.7 RPS (Little's Law: 13.3; the old formula: 20). With no think time: 38.9 measured, 40 predicted.
+- **No sizing method despite promising one:** added peak RPS from daily volume and concurrent users from RPS (Little's Law), with worked examples and the rule to state every assumption.
+- **Internal contradiction removed:** `SKILL.md` forbids runtime-specific API names in the strategy, while `METRICS-AND-SLAS.md` listed `runtime.MemStats` and `HeapInuse`. Runtime notes are now generic and marked as use-only-when-the-user-names-the-runtime.
+- Test types: load ramp-up 5–15% with a steady state at least 5× the ramp (was 10–20%); soak 2 h minimum, typically 3–8 h (k6 cites 3 to 72 h); stress test also named capacity/breakpoint, with an auto-scaling caution (the environment's scaling policy is measured too); the closed-model coordinated-omission caveat; the open-vs-closed rule of thumb is labeled as common practice, not a tool default.
+- Added: do not average percentiles; error-rate thresholds are defaults to adjust to the error budget; the "2× smoke p95" SLAs are provisional regression thresholds; the think-time multiplier is `(response + think) ÷ response`.
+- Structure: description with "not for" boundaries, workflow checklist with a verify-and-fix loop, reference table, table of contents in both references. Evals 6-8 added (sizing from daily volume, throughput including response time, breaking point with autoscaling).
+
+**SkillSpector (static):** score 9 (`SAFE`) before and after, coverage 100%; only the EA5 warning (`model` field) remains. This skill had no security findings; the changes are about correctness.
+
 ### [1.3] — 2026-03-14 (iteration 2 — fixes confirmed)
 
 **Benchmark (iteration 2):**

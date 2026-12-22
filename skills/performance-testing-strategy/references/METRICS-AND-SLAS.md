@@ -2,6 +2,16 @@
 
 This file is loaded on demand when the user needs help defining SLA thresholds, selecting which metrics to collect, or setting up infrastructure monitoring. All guidance is tool-agnostic.
 
+## Table of Contents
+- [Response Time Metrics — Use Percentiles, Not Mean](#response-time-metrics--use-percentiles-not-mean)
+- [Response Time Thresholds — Industry Benchmarks](#response-time-thresholds--industry-benchmarks)
+- [Error Rate Thresholds](#error-rate-thresholds)
+- [Throughput and Sizing](#throughput-and-sizing)
+- [Infrastructure Metrics to Collect](#infrastructure-metrics-to-collect)
+- [SLA Definition Template](#sla-definition-template)
+- [How to Set SLAs When You Have No Historical Data](#how-to-set-slas-when-you-have-no-historical-data)
+- [Monitoring Tooling — Categories and Options](#monitoring-tooling--categories-and-options)
+
 ---
 
 ## Response Time Metrics — Use Percentiles, Not Mean
@@ -18,6 +28,8 @@ This file is loaded on demand when the user needs help defining SLA thresholds, 
 | Max | The single worst request | Debugging outliers only — not an SLA metric |
 
 **Recommendation:** Define SLAs at p95 and p99. Monitor p50 as a trend indicator. Ignore max for SLA purposes — it will always be an outlier.
+
+**Never average percentiles.** The p95 of several load generators, time windows, or test runs cannot be computed from their individual p95 values. Aggregate from the raw samples or from histograms, then take the percentile.
 
 ---
 
@@ -48,6 +60,8 @@ Use these as starting points when the team has no existing SLA targets:
 
 ## Error Rate Thresholds
 
+These are defaults. Adjust them to the system's own reliability target (its error budget).
+
 | Error rate | Classification | Action |
 |---|---|---|
 | 0% | Perfect | Continue |
@@ -65,23 +79,49 @@ Use these as starting points when the team has no existing SLA targets:
 
 ---
 
-## Throughput (Requests or Transactions per Second)
+## Throughput and Sizing
 
-**Throughput ≠ Users.** Throughput depends on concurrent users, requests per user flow, and think time.
+**Throughput ≠ Users.** Throughput depends on concurrent users, requests per user flow, **response time**, and think time.
 
-**Formula:**
+**Little's Law** relates them. For users that send one request, wait, and repeat:
+
 ```
-RPS = (concurrent users × requests per scenario) / (scenario duration including think time in seconds)
+concurrent users = throughput (RPS) × (average response time + average think time)
+throughput (RPS) = concurrent users ÷ (average response time + average think time)
 ```
 
-**Example:** 100 users, each flow has 5 requests with 2 seconds of think time per step:
+For a scenario with several requests, add up every step:
+
 ```
-RPS = (100 × 5) / (5 steps × 2s) = 500 / 10 = 50 RPS
+iteration time = Σ (response time + think time) over the steps
+RPS            = users × requests per iteration ÷ iteration time
 ```
+
+**Worked example:** 100 users, each iteration has 5 requests, 2 s of think time per step, 0.5 s average response time:
+
+```
+iteration time = 5 × (2 + 0.5) = 12.5 s
+RPS            = (100 × 5) ÷ 12.5 = 40 RPS
+```
+
+Leaving the response time out gives `(100 × 5) ÷ (5 × 2) = 50 RPS`, which overestimates by 25% here and more as the system slows down. Checked with a closed-model test against a 500 ms endpoint: 20 users with 1 s of think time produced 13.7 RPS (formula: 20 ÷ 1.5 = 13.3; ignoring response time would predict 20), and 20 users with no think time produced 38.9 RPS (formula: 20 ÷ 0.5 = 40).
+
+### Deriving the target load
+
+When the user gives business volume instead of a load target:
+
+```
+Peak RPS         = transactions per day × share of traffic in the peak hour ÷ 3600
+Concurrent users = Peak RPS × (average response time + average think time)
+```
+
+Take the peak-hour share from analytics. If it is unknown, ask for it, or state the assumption so the user can correct it.
+
+**Example (assumptions in bold):** 1,000,000 transactions per day, **10% of them in the peak hour**: `1,000,000 × 0.10 ÷ 3600 ≈ 28 RPS`. With **0.3 s response time and 3 s think time**: `28 × 3.3 ≈ 92` concurrent users. Then apply the headroom below.
 
 **Define throughput goals based on:**
-- Business transactions per day ÷ seconds in peak window
-- Analytics data showing current production RPS at peak
+- Analytics data showing the current production RPS at peak (preferred over any estimate)
+- Business transactions per day, converted as above
 - Growth projections — add a 20–50% buffer for future capacity headroom
 
 ---
@@ -108,11 +148,11 @@ CPU should be measured as a sustained average, not instantaneous peak. Brief spi
 | Sudden drop + spike pattern | Aggressive garbage collection — investigate allocation rate |
 | Approaching 90% of available limit | Risk of out-of-memory crash |
 
-**Runtime-specific notes:**
+**Runtime-specific notes** (use only when the user names their runtime; keep the strategy document itself runtime-agnostic):
 - **JVM (.java, .kt, .scala):** Monitor heap and non-heap separately. Sustained GC pause duration > 200ms is a warning sign.
 - **.NET CLR:** Monitor managed heap generations (Gen 0/1/2) and LOH pressure.
 - **Node.js (V8):** Monitor V8 heap used vs. heap total; RSS growth outside the heap indicates native memory leaks.
-- **Go:** Monitor `runtime.MemStats` — particularly `HeapInuse` and `Sys` for OS-level retention.
+- **Go:** Monitor heap in use against memory retained from the OS, using the runtime's own memory statistics.
 - **Non-managed runtimes (C, C++, Rust):** Monitor OS-level RSS and virtual memory; no GC to rely on.
 
 ### Database
@@ -169,7 +209,7 @@ Test will FAIL if any of the above thresholds are breached.
 If there is no production baseline, use this process:
 
 1. **Run a smoke test** — record response times under 2–5 users. This is the unconstrained system baseline.
-2. **Set initial SLAs at 2× smoke test p95** — this gives headroom for load-induced latency increase.
+2. **Set provisional SLAs at 2× smoke test p95** — this gives headroom for load-induced latency increase. Treat them as regression thresholds until the business agrees real SLAs in step 4; they describe the system, not what users need.
 3. **Run a load test** — measure actual p95/p99 under expected production load.
 4. **Negotiate thresholds with the product team** — what is the business impact of a 1s vs 2s response time for this specific flow?
 5. **Tighten SLAs incrementally** — optimize, re-test, reduce thresholds each sprint until they reflect the business requirement.

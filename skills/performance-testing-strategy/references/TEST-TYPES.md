@@ -2,6 +2,15 @@
 
 This file is loaded on demand when the user needs detailed parameters, decision criteria, or conceptual definitions for each test type. All guidance is tool-agnostic — parameters are expressed in users, RPS, and durations, not in any tool's DSL.
 
+## Table of Contents
+- [Smoke Test](#smoke-test)
+- [Load Test](#load-test)
+- [Stress Test](#stress-test)
+- [Spike Test](#spike-test)
+- [Endurance / Soak Test](#endurance--soak-test)
+- [Workload Models: Open vs. Closed](#workload-models-open-vs-closed)
+- [Test Type Decision Matrix](#test-type-decision-matrix)
+
 ---
 
 ## Smoke Test
@@ -49,7 +58,7 @@ This file is loaded on demand when the user needs detailed parameters, decision 
 |---|---|
 | Virtual users | Peak expected concurrent users × 1.0 to × 1.2 |
 | Duration | 30–60 minutes of steady state |
-| Ramp-up | 10–20% of total duration (e.g., 10 min ramp for a 60 min test) |
+| Ramp-up | 5–15% of total duration; steady state at least 5× the ramp (e.g., 5 min ramp, 30 min steady state, 5 min ramp-down) |
 | Think time | Realistic — model from user analytics or business requirements if available |
 
 **Load shape:** Ramp users gradually to the target level, then hold steady. The steady-state phase must be long enough to identify latency drift — at least 20–30 minutes.
@@ -70,7 +79,7 @@ This file is loaded on demand when the user needs detailed parameters, decision 
 
 ## Stress Test
 
-**Purpose:** Find the system's breaking point. Determine the maximum load the system can handle before failures or unacceptable degradation begin.
+**Purpose:** Find the system's breaking point. Determine the maximum load the system can handle before failures or unacceptable degradation begin. Some teams call this a capacity or breakpoint test; others use "stress test" for any load above normal. Agree on the meaning with the user before sizing it.
 
 **When to use:**
 - Capacity planning for future growth
@@ -87,6 +96,8 @@ This file is loaded on demand when the user needs detailed parameters, decision 
 | Total duration | Until system breaks or throughput plateaus — typically 30–90 minutes |
 
 **Load shape (staircase):** Start at the load test level. Every 5–10 minutes, add another increment of users. Continue until the system fails, throughput stops increasing, or response times become unacceptable. After reaching the peak, reduce load to verify recovery.
+
+**Auto-scaling caution:** in an elastic environment the system adds capacity as load grows, so the test measures the scaling policy as much as raw capacity, and a "breaking point" may never appear. Either disable auto-scaling to obtain a capacity number, or keep it on and state that the result includes it.
 
 **What to look for:**
 - The **knee of the curve** — the point where adding more users stops increasing throughput (the system is saturated)
@@ -146,8 +157,8 @@ This file is loaded on demand when the user needs detailed parameters, decision 
 **Parameters:**
 | Parameter | Value |
 |---|---|
-| Virtual users | 70–80% of peak load (sustainable, not maximum) |
-| Duration | 2 hours minimum; 8–24 hours for critical or long-running systems |
+| Virtual users | Average production load up to 70–80% of peak (sustainable, not maximum) |
+| Duration | 2 hours minimum; typically 3–8 hours; 24 hours or more for critical or long-running systems |
 | Ramp-up | Standard ramp (10–15 minutes) |
 | Think time | Realistic — keep it sustainable over the full duration |
 
@@ -167,7 +178,7 @@ This file is loaded on demand when the user needs detailed parameters, decision 
 - All infrastructure metrics (CPU, memory, connections) remain stable — not trending upward
 
 **Minimum viable soak test:**
-If a full 8-hour run is not possible, run for at least 2 hours. Tests shorter than 2 hours rarely surface time-based degradation. Document the shorter duration as a known limitation and schedule a longer run before the next production release.
+If a full 8-hour run is not possible, run for at least 2 hours. Slow leaks and exhaustion cannot show up in a shorter run. Document the shorter duration as a known limitation and schedule a longer run before the next production release.
 
 ---
 
@@ -182,8 +193,9 @@ Understanding the workload model is essential for designing realistic tests rega
 **Closed model (concurrency):** A fixed number of users are always active. A new request is sent only after the previous one completes. This matches connection pools, queues, and batch workers. Use this for systems with strict concurrency limits.
 - Parameter: concurrent users (concurrency level)
 - Behavior under saturation: throughput is capped by concurrency × (1/response time)
+- Caveat: when the system slows down, closed-model users also slow down their request rate, which can hide the latency a real arrival stream would experience.
 
-**Rule of thumb:** Use the open model for user-facing systems. Use the closed model for backend worker systems, database connection pools, or systems with strict connection limits.
+**Rule of thumb** (common practice, not a tool default): use the open model for user-facing systems. Use the closed model for backend worker systems, database connection pools, or systems with strict connection limits.
 
 ---
 
