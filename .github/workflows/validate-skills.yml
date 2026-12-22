@@ -33,3 +33,56 @@ jobs:
 
       - name: Run skill validator
         run: python scripts/validate_skills.py
+
+  security-scan:
+    name: SkillSpector Security Scan (static)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # required to upload SARIF to Code Scanning
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          # SkillSpector ships prebuilt YARA wheels for Python 3.12/3.13 only
+          python-version: "3.13"
+
+      - name: Install SkillSpector
+        run: python -m pip install --upgrade skillspector
+
+      - name: Scan each skill (static only, no model credentials needed)
+        run: |
+          mkdir -p sarif
+          status=0
+          for dir in skills/*/; do
+            name=$(basename "$dir")
+            # exit 1 = active CRITICAL finding; --fail-on-incomplete = partial coverage
+            skillspector scan "$dir" --no-llm --fail-on-incomplete \
+              --format sarif --output "sarif/${name}.sarif" || status=1
+          done
+          exit $status
+
+      - name: Fail on HIGH findings too
+        if: always()
+        run: |
+          # SkillSpector only exits non-zero on CRITICAL; SARIF "error" level covers HIGH+.
+          python - <<'PY'
+          import glob, json, sys
+          bad = 0
+          for f in sorted(glob.glob("sarif/*.sarif")):
+              for run in json.load(open(f)).get("runs", []):
+                  for r in run.get("results", []):
+                      if r.get("level") == "error":
+                          bad += 1
+                          print(f"{f}: {r.get('ruleId')} - {r.get('message', {}).get('text', '')[:120]}")
+          sys.exit(1 if bad else 0)
+          PY
+
+      - name: Upload SARIF to Code Scanning
+        if: always() && github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: sarif
