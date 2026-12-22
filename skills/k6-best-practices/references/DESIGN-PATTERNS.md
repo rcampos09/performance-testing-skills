@@ -2,6 +2,18 @@
 
 Loaded on demand when the user asks about folder structure, project architecture, how to share data or configuration, or how to scale beyond a single script file.
 
+## Table of Contents
+- [Modular 4-Layer Architecture](#modular-4-layer-architecture)
+- [Layer 1 — Config Module](#layer-1--config-module)
+- [Layer 2 — Auth Helper](#layer-2--auth-helper)
+- [Layer 3 — Shared Data with SharedArray](#layer-3--shared-data-with-sharedarray)
+- [Layer 4 — Scenario Script](#layer-4--scenario-script)
+- [TypeScript Setup](#typescript-setup)
+- [Global Variables Reference](#global-variables-reference)
+- [Reusable Check Bundles](#reusable-check-bundles)
+- [Parallel Requests — http.batch()](#parallel-requests--httpbatch)
+- [Metrics Cardinality — Avoid Tag Explosion](#metrics-cardinality--avoid-tag-explosion)
+
 ---
 
 ## Modular 4-Layer Architecture
@@ -214,7 +226,9 @@ k6 run \
 
 ## TypeScript Setup
 
-**Important:** Run `npm install` before opening the project in an IDE or running `tsc`. Errors like `Cannot find module 'k6'` or `Cannot find type definition file for 'k6'` appear until `@types/k6` is installed — they are not a script error.
+k6 v0.57 and later runs `.ts` files directly (`k6 run src/load.ts`). It only strips types and does **not** type-check, so keep `tsc --noEmit` in the workflow. Bundle with esbuild only if the scripts import npm packages: k6 does not use Node.js module resolution.
+
+**Important:** Run `npm install` before opening the project in an IDE or running `tsc`. Errors like `Cannot find module 'k6'` or `Cannot find type definition file for 'k6'` appear until `@types/k6` is installed. They are not a script error.
 
 ### package.json
 
@@ -222,18 +236,18 @@ k6 run \
 {
   "name": "k6-tests",
   "scripts": {
-    "build:smoke": "esbuild src/smoke.ts --bundle --outfile=dist/smoke.js --target=es2015",
-    "build:load":  "esbuild src/load.ts --bundle --outfile=dist/load.js --target=es2015",
-    "test:smoke":  "npm run build:smoke && k6 run dist/smoke.js",
-    "test:load":   "npm run build:load  && k6 run dist/load.js"
+    "typecheck":  "tsc --noEmit",
+    "test:smoke": "npm run typecheck && k6 run src/smoke.ts",
+    "test:load":  "npm run typecheck && k6 run src/load.ts"
   },
   "devDependencies": {
-    "@types/k6":    "^0.54.0",
-    "esbuild":      "^0.24.0",
-    "typescript":   "^5.0.0"
+    "@types/k6":  "^2.4.1",
+    "typescript": "^5.0.0"
   }
 }
 ```
+
+Add `"esbuild": "^0.28.2"` to `devDependencies` and the bundling commands from the `<details>` block below only when npm dependencies are needed.
 
 ### tsconfig.json
 
@@ -257,7 +271,7 @@ k6 run \
 ```typescript
 // src/load.ts
 import http                    from 'k6/http';
-import { Options }             from 'k6/options';
+import type { Options }        from 'k6/options';
 import { group, check, sleep } from 'k6';
 
 interface SetupData {
@@ -305,13 +319,26 @@ export default function(data: SetupData): void {
 }
 ```
 
-Build and run:
+Run it:
 ```bash
-# k6 uses its own Goja runtime — NOT Node.js. Never use --platform=node with esbuild.
-# Compile each entrypoint separately (k6 does not support ES module bundles with multiple entries).
-npx esbuild src/load.ts --bundle --outfile=dist/load.js --target=es2015
+k6 run --env BASE_URL=https://staging.example.com src/load.ts
+```
+
+<details>
+<summary>Bundling with esbuild (npm dependencies) and k6 older than v0.57</summary>
+
+```bash
+# k6 uses its own Goja runtime, NOT Node.js. Never use --platform=node with esbuild.
+# --format=esm keeps the `export`s k6 needs; --external leaves k6's built-in modules unbundled.
+# Bundle each entrypoint separately (k6 does not support multi-entry bundles).
+npx esbuild@0.28.2 src/load.ts --bundle --format=esm --external:k6 --external:'k6/*' \
+  --outfile=dist/load.js --target=es2015
 k6 run --env BASE_URL=https://staging.example.com dist/load.js
 ```
+
+Before v0.57, `.ts` files had to be compiled this way. Pin the esbuild version, as above, so CI is reproducible. Without `--format=esm` the bundle has no exports and k6 fails with `no exported functions in script`.
+
+</details>
 
 ---
 
@@ -368,9 +395,9 @@ Use `http.batch()` to fire multiple requests concurrently within the same VU ite
 
 ```javascript
 const responses = http.batch([
-  ['GET', `${BASE_URL}/api/products`,   null, { tags: { endpoint: 'products' } }],
-  ['GET', `${BASE_URL}/api/categories`, null, { tags: { endpoint: 'categories' } }],
-  ['GET', `${BASE_URL}/api/banners`,    null, { tags: { endpoint: 'banners' } }],
+  ['GET', BASE_URL + '/api/products',   null, { tags: { endpoint: 'products' } }],
+  ['GET', BASE_URL + '/api/categories', null, { tags: { endpoint: 'categories' } }],
+  ['GET', BASE_URL + '/api/banners',    null, { tags: { endpoint: 'banners' } }],
 ]);
 
 check(responses[0], { 'products 200':   (r) => r.status === 200 });

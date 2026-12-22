@@ -2,6 +2,19 @@
 
 Loaded on demand when the user needs detailed executor parameters, stage configuration, workload model selection, or multi-scenario orchestration.
 
+## Table of Contents
+- [The Two Workload Models](#the-two-workload-models)
+- [Executor: constant-vus](#executor-constant-vus)
+- [Executor: ramping-vus](#executor-ramping-vus)
+- [Executor: constant-arrival-rate](#executor-constant-arrival-rate)
+- [Executor: ramping-arrival-rate](#executor-ramping-arrival-rate)
+- [Executor: per-vu-iterations](#executor-per-vu-iterations)
+- [Executor: shared-iterations](#executor-shared-iterations)
+- [Executor: externally-controlled](#executor-externally-controlled)
+- [Multi-Scenario Configuration](#multi-scenario-configuration)
+- [Scenario-Scoped Options](#scenario-scoped-options)
+- [Test Lifecycle with Scenarios](#test-lifecycle-with-scenarios)
+
 ---
 
 ## The Two Workload Models

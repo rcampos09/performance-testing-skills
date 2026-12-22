@@ -1,18 +1,19 @@
 ---
 name: k6-best-practices
 description: >
-  Guides developers and testers in writing, fixing, and structuring k6 load test
-  scripts using JavaScript or TypeScript. Use this skill whenever the user mentions
-  k6, Grafana k6, load testing with JavaScript, virtual users, VUs, scenarios,
-  executors, thresholds, checks, SharedArray, ramp-up stages, arrival rate,
-  open/closed workload model, or wants to benchmark an API, WebSocket, or gRPC
-  service using k6 — even if they do not explicitly say "k6" or "load test".
+  Guides developers and testers in writing, fixing, and structuring k6 (Grafana k6)
+  load test scripts in JavaScript or TypeScript for HTTP/REST, WebSocket, and gRPC.
+  Use when the user mentions k6, a k6 script or options block, executors, scenarios,
+  thresholds, checks, SharedArray, VUs, arrival rate, or the open/closed workload
+  model, or asks to fix, review, or benchmark an API with k6. Not for Gatling,
+  Locust, or JMeter scripts, test-strategy planning (use performance-testing-strategy),
+  or interpreting results (use performance-report-analysis).
 license: MIT
-compatibility: "Claude Code, Cursor, Windsurf. Requires k6 installed (brew install k6 / apt install k6 / choco install k6). Node.js 18+ required only for TypeScript compilation."
+compatibility: "Claude Code, Cursor, Windsurf. Requires k6 installed (brew install k6 / apt install k6 / choco install k6). k6 v0.57+ runs TypeScript natively; Node.js 18+ is needed only for type checking (tsc) or bundling npm dependencies."
 model: sonnet
 metadata:
   author: rcampos
-  version: "1.4"
+  version: "1.5"
   tags: [k6, load-testing, performance, javascript, typescript]
 ---
 
@@ -25,13 +26,24 @@ Enforces a consistent, production-ready pattern for k6 load test scripts using
 
 When producing or fixing a script, always deliver three things:
 
-1. **A complete, runnable script file** — never a partial snippet.
+1. **A complete, runnable script file**, never a partial snippet.
 2. **The exact run command** with the environment variables needed.
 3. **A one-line explanation** of the executor chosen and why it fits the load goal.
 
-**When fixing any OOM error or `open()` misuse, cover both failure modes — even if the user only mentioned one:**
-- Plain variable at init context → **OOM** (data copied per VU). Fix: `SharedArray`.
-- `open()` inside `default()` → **immediate runtime error** (`can't call open() in the VU context`). Fix: move to init context.
+When fixing any OOM error or `open()` misuse, cover both failure modes (Common Mistakes #4), even if the user mentions only one.
+
+## Workflow
+
+Copy this checklist and tick it off:
+
+```
+- [ ] 1. Gather context (language, protocol, goal, workload model)
+- [ ] 2. Load only the references the request needs
+- [ ] 3. Generate the full 5-block skeleton, then fill in details
+- [ ] 4. Check the script against every item in Common Mistakes
+- [ ] 5. Validate: `k6 inspect script.js` (syntax and options), then a smoke run `k6 run --vus 1 --iterations 1 script.js`
+- [ ] 6. If validation fails, fix and repeat step 5. Only deliver once it passes.
+```
 
 ---
 
@@ -44,25 +56,99 @@ Ask only what is unknown:
 - **Goal:** New script · Fix existing script · Specific DSL question
 - **Workload model:** Fixed concurrent users (closed) or fixed arrival rate in RPS (open)?
 
-**Only load [references/EXECUTORS.md](references/EXECUTORS.md) when the user asks about executor types, workload models, scenario configuration, multi-scenario orchestration, or `startTime`/`exec`/`gracefulStop` parameters.**
+Load a reference only when its trigger applies:
 
-**Only load [references/PROTOCOLS.md](references/PROTOCOLS.md) when the user mentions WebSocket or gRPC.** Contains connection setup, event handling, streaming DSL, and gotchas.
-
-**Only load [references/DESIGN-PATTERNS.md](references/DESIGN-PATTERNS.md) when the user asks about folder structure, project architecture, sharing data between VUs, TypeScript setup, scaling beyond a single file, modular structure, reusable helpers, multi-step user flows (e-commerce, checkout, login+browse), or multiple scenarios sharing common logic.**
+| Reference | Load when the user asks about |
+|---|---|
+| [references/EXECUTORS.md](references/EXECUTORS.md) | Executor types, workload models, multi-scenario setup, `startTime` / `exec` / `gracefulStop` |
+| [references/PROTOCOLS.md](references/PROTOCOLS.md) | WebSocket or gRPC (connection setup, events, streaming, gotchas) |
+| [references/DESIGN-PATTERNS.md](references/DESIGN-PATTERNS.md) | Folder structure, shared data and helpers, reusable checks, multi-step flows, TypeScript project setup |
+| [references/THRESHOLDS-AND-METRICS.md](references/THRESHOLDS-AND-METRICS.md) | Per-tag thresholds, `abortOnFail`, custom metrics (`Trend`, `Counter`, `Rate`, `Gauge`) |
+| [references/RUNNING.md](references/RUNNING.md) | CLI flags, environment variables, outputs (JSON, InfluxDB, Cloud), running TypeScript |
 
 ---
 
 ## Step 2 — Apply the 5-Block Pattern
 
-Every k6 script must have these five blocks in order. Generate the complete skeleton first, then fill in details.
+Every k6 script has these five blocks in order. Generate the complete skeleton first:
 
+```javascript
+import http from 'k6/http';
+import { check, group, sleep, fail } from 'k6';
+import { SharedArray } from 'k6/data';
+
+// Block 1: Options (executor, VUs, duration, SLA gates)
+export const options = {
+  scenarios: {
+    load: {
+      executor: 'ramping-vus',
+      startVUs: 0,
+      stages: [
+        { duration: '2m', target: 50 },   // ramp up
+        { duration: '5m', target: 50 },   // hold
+        { duration: '2m', target: 0 },    // ramp down
+      ],
+      gracefulRampDown: '30s',
+      gracefulStop: '30s',
+    },
+  },
+  thresholds: {
+    http_req_duration: ['p(95)<500', 'p(99)<1000'],
+    http_req_failed: ['rate<0.01'],
+    checks: ['rate>0.99'],
+  },
+};
+
+const BASE_URL = __ENV.BASE_URL || 'https://staging.example.com';
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+// Block 2: Data, loaded once and shared read-only across VUs
+const users = new SharedArray('users', () => JSON.parse(open('./data/users.json')));
+
+// Block 3: Setup, runs once. Stateless shared initialization only, never per-VU auth.
+export function setup() {
+  const res = http.post(`${BASE_URL}/api/seed`, null, {
+    headers: { Authorization: `Bearer ${__ENV.ADMIN_TOKEN}` },
+  });
+  if (res.status !== 200) fail(`Seed failed: ${res.status}, aborting test`);
+  return { seedId: res.json('id') };
+}
+
+function login(cred) {
+  const res = http.post(`${BASE_URL}/auth/login`, JSON.stringify(cred), { headers: JSON_HEADERS });
+  return res.json('access_token');
+}
+
+// Block 4: Default function, the VU workload
+export default function (data) {
+  const token = login(users[(__VU - 1) % users.length]);   // per-VU identity
+  const auth = { Authorization: `Bearer ${token}` };
+
+  group('Browse', () => {
+    const res = http.get(`${BASE_URL}/api/products`, { headers: auth, tags: { endpoint: 'products' } });
+    check(res, { 'products 200': (r) => r.status === 200 });
+    sleep(Math.random() * 2 + 1);   // think time
+  });
+
+  group('Checkout', () => {
+    const res = http.post(`${BASE_URL}/api/orders`, JSON.stringify({ productId: data.seedId }), {
+      headers: { ...auth, ...JSON_HEADERS },
+      tags: { endpoint: 'checkout' },
+    });
+    check(res, { 'order created 201': (r) => r.status === 201 });
+    sleep(1);
+  });
+}
+
+// Block 5: Teardown (optional; required to close gRPC/WebSocket connections)
+export function teardown(data) {
+  http.del(`${BASE_URL}/api/seed/${data.seedId}`, null, {
+    headers: { Authorization: `Bearer ${__ENV.ADMIN_TOKEN}` },
+  });
+}
 ```
-Block 1 → Options     scenarios + thresholds (executor, VUs, duration, SLA gates)
-Block 2 → Data        SharedArray for parameterized inputs — loaded once, shared across VUs
-Block 3 → Setup       one-time auth or preparation — runs once before VUs start
-Block 4 → Default fn  the VU workload: requests, checks, groups, sleep
-Block 5 → Teardown    cleanup (optional — required for gRPC/WS connection close)
-```
+
+Data access patterns: deterministic `users[(__VU - 1) % users.length]` (each VU always uses the same record) or random `users[Math.floor(Math.random() * users.length)]`. For CSV, k6 has no built-in parser: `open('./data/users.csv').split('\n').slice(1).filter(Boolean).map(...)` inside the `SharedArray` callback.
 
 ---
 
@@ -253,126 +339,6 @@ http.post(`${BASE_URL}/api/users`, JSON.stringify({ name: 'Alice' }), {
 
 ---
 
-## The 5-Block Pattern — Reference
-
-### Block 1: Options
-
-```javascript
-export const options = {
-  scenarios: {
-    load: {
-      executor:         'ramping-vus',
-      startVUs:         0,
-      stages: [
-        { duration: '2m', target: 50 },   // ramp up
-        { duration: '5m', target: 50 },   // hold
-        { duration: '2m', target: 0  },   // ramp down
-      ],
-      gracefulRampDown: '30s',
-      gracefulStop:     '30s',
-    },
-  },
-  thresholds: {
-    http_req_duration: ['p(95)<500', 'p(99)<1000'],
-    http_req_failed:   ['rate<0.01'],
-    checks:            ['rate>0.99'],
-  },
-};
-```
-
-### Block 2: Data (SharedArray)
-
-```javascript
-import { SharedArray } from 'k6/data';
-
-// JSON file
-const users = new SharedArray('users', () => JSON.parse(open('./data/users.json')));
-
-// CSV file (manual parse — k6 has no built-in CSV parser)
-const csvUsers = new SharedArray('csv-users', () =>
-  open('./data/users.csv')
-    .split('\n')
-    .slice(1)                                   // skip header row
-    .filter(line => line.trim().length > 0)
-    .map(line => {
-      const [username, password] = line.split(',');
-      return { username: username.trim(), password: password.trim() };
-    })
-);
-
-// Access pattern — deterministic: each VU always uses the same record
-const user = users[(__VU - 1) % users.length];
-
-// Access pattern — random: any VU may pick any record
-const user = users[Math.floor(Math.random() * users.length)];
-```
-
-### Block 3: Setup
-
-```javascript
-const BASE_URL = __ENV.BASE_URL || 'https://staging.example.com';
-
-export function setup() {
-  // Use only for stateless, shared initialization — NOT per-VU auth
-  const res = http.post(`${BASE_URL}/api/seed`, null, {
-    headers: { Authorization: `Bearer ${__ENV.ADMIN_TOKEN}` },
-  });
-  if (res.status !== 200) {
-    fail(`Seed failed: ${res.status} — aborting test`);
-  }
-  return { seedId: res.json('id') };
-}
-```
-
-### Block 4: Default Function (VU workload)
-
-```javascript
-import http         from 'k6/http';
-import { group, check, sleep } from 'k6';
-
-export default function(data) {
-  const cred  = users[(__VU - 1) % users.length];
-  const token = login(cred);   // per-VU auth
-
-  group('Browse', () => {
-    const res = http.get(`${BASE_URL}/api/products`, {
-      headers: { Authorization: `Bearer ${token}` },
-      tags:    { endpoint: 'products' },
-    });
-    check(res, {
-      'products 200':       (r) => r.status === 200,
-      'products not empty': (r) => r.json('#') > 0,
-      'products < 500ms':   (r) => r.timings.duration < 500,
-    });
-    sleep(Math.random() * 2 + 1);
-  });
-
-  group('Checkout', () => {
-    const res = http.post(`${BASE_URL}/api/orders`,
-      JSON.stringify({ productId: data.seedId }),
-      { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        tags: { endpoint: 'checkout' } }
-    );
-    check(res, {
-      'order created 201': (r) => r.status === 201,
-      'order has id':      (r) => r.json('id') !== undefined,
-    });
-    sleep(1);
-  });
-}
-```
-
-### Block 5: Teardown
-
-```javascript
-export function teardown(data) {
-  // Clean up seed data
-  http.del(`${BASE_URL}/api/seed/${data.seedId}`, null, {
-    headers: { Authorization: `Bearer ${__ENV.ADMIN_TOKEN}` },
-  });
-}
-```
-
 ---
 
 ## Executor Selection Guide
@@ -398,99 +364,7 @@ export function teardown(data) {
 
 ---
 
-## Thresholds Reference
-
-```javascript
-export const options = {
-  thresholds: {
-    // Global response time
-    http_req_duration: ['p(95)<500', 'p(99)<1000'],
-
-    // Per-tagged endpoint (tag set on the request)
-    'http_req_duration{endpoint:checkout}': ['p(99)<2000'],
-
-    // Error rate
-    http_req_failed: ['rate<0.01'],
-
-    // Check pass rate
-    checks: ['rate>0.99'],
-
-    // Throughput floor
-    http_reqs: ['rate>50'],
-
-    // Custom metric
-    'checkout_duration_ms': ['p(95)<300'],
-  },
-};
-
-// Abort test early if a threshold is breached:
-export const options = {
-  thresholds: {
-    http_req_duration: [
-      { threshold: 'p(95)<500', abortOnFail: true, delayAbortEval: '1m' },
-      // delayAbortEval: wait 1m before evaluating — avoids aborting during ramp-up
-    ],
-  },
-};
-```
-
----
-
-## Custom Metrics
-
-```javascript
-import { Counter, Gauge, Trend, Rate } from 'k6/metrics';
-
-const checkoutMs   = new Trend('checkout_duration_ms');
-const authErrors   = new Counter('auth_errors_total');
-const cacheHits    = new Rate('cache_hit_rate');
-
-export default function(data) {
-  const start = Date.now();
-  const body  = JSON.stringify({ productId: '123' });
-  const res   = http.post(`${BASE_URL}/api/orders`, body, {
-    headers: { 'Content-Type': 'application/json',
-               Authorization: `Bearer ${data.token}` },
-    tags: { endpoint: 'checkout' },
-  });
-
-  checkoutMs.add(Date.now() - start, { step: 'payment' });
-  if (res.status === 401) authErrors.add(1);
-  cacheHits.add(res.headers['X-Cache'] === 'HIT');
-}
-```
-
----
-
-## Run Commands
-
-```bash
-# Basic run
-k6 run script.js
-
-# Override VUs and duration from CLI (useful for quick smoke test)
-k6 run --vus 2 --duration 30s script.js
-
-# Pass environment variables
-k6 run --env BASE_URL=https://staging.example.com \
-       --env USERNAME=perf_user \
-       --env PASSWORD=secret \
-       script.js
-
-# Output to JSON for post-analysis
-k6 run --out json=results.json script.js
-
-# Output to InfluxDB + Grafana
-k6 run --out influxdb=http://localhost:8086/k6 script.js
-
-# TypeScript — compile first, then run the output
-npx esbuild src/load.ts --bundle --outfile=dist/load.js --target=es2015
-k6 run dist/load.js
-
-# Grafana Cloud execution
-k6 cloud run script.js
-```
-
 ## References
-- [Executors & Scenarios](references/EXECUTORS.md) · [Protocols — WebSocket & gRPC](references/PROTOCOLS.md) · [Design Patterns & TypeScript](references/DESIGN-PATTERNS.md)
-- [k6 JavaScript API](https://grafana.com/docs/k6/latest/javascript-api/) · [Thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/) · [Metrics Reference](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/)
+
+- Local: see the table in Step 1.
+- Official docs: [k6 JavaScript API](https://grafana.com/docs/k6/latest/javascript-api/) · [Thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/) · [Metrics Reference](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/)
