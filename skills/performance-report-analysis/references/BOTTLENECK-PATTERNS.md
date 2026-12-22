@@ -5,6 +5,19 @@
 Load when the user asks to diagnose *why* a metric is degraded — CPU spikes, memory
 growth, slow queries, connection exhaustion, or third-party dependency slowness.
 
+## Table of Contents
+- [How to use this file](#how-to-use-this-file)
+- [Pattern 1 — CPU Saturation](#pattern-1--cpu-saturation)
+- [Pattern 2 — Memory Leak / Heap Exhaustion](#pattern-2--memory-leak--heap-exhaustion)
+- [Pattern 3 — Database Bottleneck](#pattern-3--database-bottleneck)
+- [Pattern 4 — Thread / Worker Pool Exhaustion](#pattern-4--thread--worker-pool-exhaustion)
+- [Pattern 5 — Network / Bandwidth Saturation](#pattern-5--network--bandwidth-saturation)
+- [Pattern 6 — Third-Party / External Dependency Degradation](#pattern-6--third-party--external-dependency-degradation)
+- [Pattern 7 — Cold Start / Warm-Up Effect](#pattern-7--cold-start--warm-up-effect)
+- [Pattern 8 — Event Loop / Async Saturation](#pattern-8--event-loop--async-saturation)
+- [Pattern 9 — Cache Invalidation Storm](#pattern-9--cache-invalidation-storm)
+- [Multi-Bottleneck Scenarios](#multi-bottleneck-scenarios)
+
 ---
 
 ## How to use this file

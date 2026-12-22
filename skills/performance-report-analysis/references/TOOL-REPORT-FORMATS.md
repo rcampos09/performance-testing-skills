@@ -6,6 +6,14 @@ Load when the user pastes raw output from k6, Gatling, Locust, JMeter, or Artill
 and needs help reading or interpreting the specific fields, charts, or sections of
 that tool's report.
 
+## Table of Contents
+- [k6](#k6)
+- [Gatling](#gatling)
+- [Locust](#locust)
+- [JMeter](#jmeter)
+- [Artillery](#artillery)
+- [Cross-tool metric equivalence](#cross-tool-metric-equivalence)
+
 ---
 
 ## k6
@@ -177,7 +185,7 @@ Locust generates several CSV files with `--csv <prefix>`:
 ### Common Locust mistakes
 
 - **`# Fails` counts `response.failure()` calls, not HTTP errors.** Without `catch_response=True`, HTTP 500s are counted as successes.
-- **"Current RPS" in the web UI is a snapshot, not the test average.** Use CSV stats for accurate throughput.
+- **`Current RPS` in the web UI is a snapshot, not the test average.** Use CSV stats for accurate throughput.
 - **Locust percentiles are computed from a rolling window, not all requests.** Very short tests may have imprecise percentiles.
 
 ---

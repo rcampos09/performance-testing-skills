@@ -5,6 +5,12 @@
 Load when you are ready to produce the final technical or business report draft.
 Contains ready-to-fill templates with field-by-field guidance.
 
+## Table of Contents
+- [Template 1 — Technical Report (Full)](#template-1--technical-report-full)
+- [Template 2 — Business Report (Stakeholder Summary)](#template-2--business-report-stakeholder-summary)
+- [Template 3 — Regression Comparison (Release Gate)](#template-3--regression-comparison-release-gate)
+- [Percentile Reference Card](#percentile-reference-card)
+
 ---
 
 ## Template 1 — Technical Report (Full)

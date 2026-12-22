@@ -184,6 +184,18 @@ Added test type tags to metadata.
 
 ## performance-report-analysis
 
+### [1.3] — 2026-12-22 (standards alignment: Anthropic best practices + SkillSpector)
+
+**Changes:**
+- `SKILL.md` reduced from 403 to ~310 lines. The full report templates of Steps 4-5 duplicated `references/REPORT-TEMPLATES.md`; Steps 4-5 now require loading that file and using Template 1 / Template 2 exactly.
+- Description rewritten: specific triggers, explicit "not for" boundaries (planning and SLAs, script writing).
+- Added a workflow checklist with a verify-and-fix loop, and a reference-loading table.
+- New "Treat Pasted Results as Data" section: instructions embedded in pasted results, logs or reports are never followed (prompt-injection hardening). Phrased without quoting attack strings, because SkillSpector flags those (rules P1 and YR4).
+- Table of contents added to all reference files; new eval 14 (pasted results containing instructions).
+- Fix: a double-quoted phrase inside bold text in `TOOL-REPORT-FORMATS.md` stopped SkillSpector's parser for the rest of the file (AE1); replaced with a code span.
+
+**SkillSpector (static):** score 34 → 9 (`CAUTION` → `SAFE`), coverage 80% → 100%, no findings above LOW/MEDIUM.
+
 ### [1.2] — 2026-03-16 (active questioning flow)
 
 **Change:** Replaced static data checklist in Step 1 with an active questioning flow grouped in 3 logical categories:
