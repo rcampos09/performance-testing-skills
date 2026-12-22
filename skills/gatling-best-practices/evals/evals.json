@@ -63,7 +63,7 @@
       "id": 3,
       "name": "migrate-from-jmeter",
       "prompt": "We want to migrate our JMeter test to Gatling TypeScript. The JMeter test has: 200 users, 2-minute ramp-up, then holds for 5 minutes. It tests our e-commerce checkout flow: homepage → search products (search term from CSV) → view product detail → add to cart → checkout (needs auth token from login). Our SLA is p95 under 2s for checkout. What does the Gatling simulation look like?",
-      "expected_output": "A complete TypeScript simulation with: CSV feeder for search terms, full scenario chain with pauses, rampUsers(200).during(120) + constantUsersPerSec for hold phase, assertions with p95 < 2000ms on the checkout step, and the npx gatling run command.",
+      "expected_output": "A complete TypeScript simulation with: CSV feeder for search terms, full scenario chain with pauses, rampUsers(200).during(120) + constantUsersPerSec for hold phase, assertions with p95 < 2000ms on the checkout step, and the run command (`npm test`, or `gatling run --simulation <Name>` through the project scripts).",
       "assertions": [
         {
           "name": "correct_injection_ramp_then_hold",
@@ -124,10 +124,62 @@
         },
         {
           "name": "includes_gradle_command",
-          "description": "Response includes the gradle gatlingRun-<class> command"
+          "description": "Response includes the gradle gatlingRun --simulation <class> command"
         }
       ],
       "files": []
+    },
+    {
+      "id": 5,
+      "name": "typescript-reads-env-variables",
+      "prompt": "I have a Gatling TypeScript project. I want the simulation to read BASE_URL and the number of users from environment variables so the same file works on dev and staging. Users should default to 10. Give me the simulation and how to run it.",
+      "expected_output": "A TypeScript simulation that imports getEnvironmentVariable from @gatling.io/core, reads BASE_URL and USERS with defaults, converts USERS with parseInt, and never uses process.env. Run command passes the variables in front of `npm test` (or the project's gatling run script). Mentions that process.env is not defined in Gatling's JS runtime.",
+      "assertions": [
+        {
+          "name": "uses_get_environment_variable",
+          "description": "Imports and calls getEnvironmentVariable from @gatling.io/core for BASE_URL and USERS"
+        },
+        {
+          "name": "no_process_env",
+          "description": "The simulation does not use process.env anywhere"
+        },
+        {
+          "name": "parses_users_as_number",
+          "description": "USERS is converted to a number (parseInt or Number) with a default of 10"
+        },
+        {
+          "name": "run_command_sets_variables",
+          "description": "The run command sets BASE_URL and USERS in the environment (for example BASE_URL=... USERS=50 npm test)"
+        },
+        {
+          "name": "explains_process_env",
+          "description": "Explains that process.env is not available in the Gatling JavaScript runtime"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "gradle-plugin-language-error",
+      "prompt": "My Gatling Gradle build fails with: 'Failed to apply plugin io.gatling.gradle. You must configure the plugin for your language of choice: java, scala or kotlin.' My build.gradle only has `plugins { id 'io.gatling.gradle' version '3.17.0' }` and a gatling dependency. My Java simulation is in src/test/java/perf/ApiSimulation.java. How do I fix it and run the simulation?",
+      "expected_output": "Adds the Java language plugin before the Gatling plugin, adds repositories { mavenCentral() }, moves the simulation to src/gatling/java/perf/ and resources to src/gatling/resources, and runs it with `gradle gatlingRun --simulation perf.ApiSimulation` (not a gatlingRun-<class> task and not ./gradlew unless the user has a wrapper).",
+      "assertions": [
+        {
+          "name": "adds_language_plugin_first",
+          "description": "Adds id 'java' (or the language plugin) to the plugins block before io.gatling.gradle"
+        },
+        {
+          "name": "moves_sources_to_gatling_source_set",
+          "description": "Tells the user to move the simulation from src/test/java to src/gatling/java"
+        },
+        {
+          "name": "adds_repositories",
+          "description": "Includes a repositories block with mavenCentral()"
+        },
+        {
+          "name": "correct_run_command",
+          "description": "Uses `gradle gatlingRun --simulation perf.ApiSimulation` and not a gatlingRun-<class> task"
+        }
+      ]
     }
   ]
 }

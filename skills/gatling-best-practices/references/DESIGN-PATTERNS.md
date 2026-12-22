@@ -4,6 +4,14 @@ Apply these patterns from day one. A flat, monolithic simulation works for a
 single script — it becomes unmaintainable the moment a second engineer touches
 it or the test suite grows beyond one flow.
 
+## Table of Contents
+- [The Core Principle: Separation of Responsibilities](#the-core-principle-separation-of-responsibilities)
+- [Recommended Folder Structure](#recommended-folder-structure)
+- [Layer Examples](#layer-examples)
+- [Advanced: Scenario Builder Pattern](#advanced-scenario-builder-pattern)
+- [Separate by Domain, Not by HTTP Method](#separate-by-domain-not-by-http-method)
+- [Anti-Patterns to Avoid](#anti-patterns-to-avoid)
+
 ---
 
 ## The Core Principle: Separation of Responsibilities
@@ -80,7 +88,7 @@ src/
     ├── environment.ts
     └── protocols.ts
 
-src/resources/data/
+resources/data/               ← project root, next to src/ (not inside src/)
 └── users.csv
 ```
 
@@ -125,7 +133,10 @@ object Protocols {
 **TypeScript:**
 ```typescript
 // config/environment.ts
-export const BASE_URL = process.env.BASE_URL ?? "https://dev.example.com";
+import { getEnvironmentVariable } from "@gatling.io/core";
+
+// process.env does not exist in Gatling's JS runtime ("process is not defined")
+export const BASE_URL = getEnvironmentVariable("BASE_URL", "https://dev.example.com");
 
 // config/protocols.ts
 import { http } from "@gatling.io/http";
@@ -347,7 +358,7 @@ product teams are organized and makes it easy to find and change related code.
 |---|---|---|
 | Simulation with 500+ lines | Unmaintainable, merge conflicts | Extract to Scenario + Request layers |
 | Login copy-pasted across scenarios | Changes break multiple files | Move to `LoginRequests`, import everywhere |
-| Hardcoded `baseUrl` in simulation | Can't switch environments | Use `System.getProperty` / `process.env` in Config |
+| Hardcoded `baseUrl` in simulation | Can't switch environments | Use `System.getProperty` (JVM) / `getEnvironmentVariable` (JS/TS) in Config |
 | No feeders — same user for all VUs | Server sees one session, not many | Add CSV feeder with `.circular()` |
 | One scenario for all user types | Can't vary load per persona | Builder pattern: one factory, many scenarios |
 | `atOnceUsers` for load tests | Unrealistic spike, meaningless data | Use `rampUsers` + `constantUsersPerSec` |

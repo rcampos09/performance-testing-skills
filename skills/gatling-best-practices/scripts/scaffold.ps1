@@ -45,7 +45,9 @@ $Lang = switch ($LangChoice) {
 }
 
 if ($Lang -in @("typescript","javascript")) {
-    $BuildTool = "npm"
+    # Fail before creating anything. The earlier JS/TS output was not runnable: it declared
+    # a package that does not exist on npm (@gatling.io/sdk) and wrote no simulation file.
+    Fail "JavaScript/TypeScript scaffolding is only available in scaffold.sh (macOS, Linux, WSL, Git Bash). Run it from WSL or Git Bash, or create the project manually."
 } else {
     Write-Host ""
     Write-Host "Build tool:" -ForegroundColor White
@@ -63,9 +65,15 @@ if ($Lang -in @("typescript","javascript")) {
 Write-Host ""
 $BasePackage = Read-Host "Base package (e.g. com.example.perf)"
 if (-not $BasePackage) { $BasePackage = "perf" }
+if ($BasePackage -notmatch '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$') {
+    Fail "Invalid package. Use lowercase dotted names such as com.example.perf."
+}
 
 $SimClass = Read-Host "Simulation class name (e.g. ApiSimulation)"
 if (-not $SimClass) { $SimClass = "ApiSimulation" }
+if ($SimClass -notmatch '^[A-Za-z][A-Za-z0-9_]*$') {
+    Fail "Invalid class name. Use letters, numbers and underscores, starting with a letter."
+}
 
 $BaseUrl = Read-Host "Target base URL (e.g. https://api.example.com)"
 if (-not $BaseUrl) { $BaseUrl = "https://api.example.com" }
@@ -73,6 +81,9 @@ if (-not $BaseUrl) { $BaseUrl = "https://api.example.com" }
 # ── Create project structure ──────────────────────────────────────────────────
 $TargetDir = ".\$ProjectName"
 Write-Info "Creating project at $TargetDir\"
+
+# Never write into an existing directory: the Set-Content calls below would overwrite its files.
+if (Test-Path $TargetDir) { Fail "$TargetDir already exists. Pick another project name or remove it first." }
 
 New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
 
@@ -133,7 +144,7 @@ if ($Lang -notin @("typescript","javascript")) {
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <gatling.version>3.14.5</gatling.version>
+    <gatling.version>3.17.0</gatling.version>
     <gatling-maven-plugin.version>4.14.0</gatling-maven-plugin.version>
   </properties>
   <dependencies>
@@ -169,7 +180,7 @@ gatling {
   jvmArgs = ['-Xms512m', '-Xmx2g']
 }
 dependencies {
-  gatling 'io.gatling.highcharts:gatling-charts-highcharts:3.14.5'
+  gatling 'io.gatling.highcharts:gatling-charts-highcharts:3.17.0'
 }
 "@ | Set-Content "$TargetDir\build.gradle" -Encoding UTF8
     }
@@ -241,31 +252,6 @@ public class $SimClass extends Simulation {
 }
 "@ | Set-Content "$SimDir\$SimClass.java" -Encoding UTF8
     }
-} else {
-    # JS / TS
-    $SimDir = "$TargetDir\src\simulations"
-    $ResDir = "$TargetDir\src\resources\data"
-    New-Item -ItemType Directory -Force -Path $SimDir | Out-Null
-    New-Item -ItemType Directory -Force -Path $ResDir | Out-Null
-
-    Write-Info "Writing package.json..."
-    @"
-{
-  "name": "$ProjectName",
-  "version": "1.0.0",
-  "scripts": {
-    "test": "gatling run",
-    "test:all": "gatling run"
-  },
-  "devDependencies": {
-    "@gatling.io/cli": "^3.14.5",
-    "@gatling.io/sdk": "^3.14.5"
-  }
-}
-"@ | Set-Content "$TargetDir\package.json" -Encoding UTF8
-
-    "username,password`nuser01,pass01`nuser02,pass02`nuser03,pass03" |
-        Set-Content "$ResDir\users.csv" -Encoding UTF8
 }
 
 # ── .gitignore ────────────────────────────────────────────────────────────────
@@ -290,7 +276,7 @@ Write-Host "  1. cd $ProjectName"
 if ($BuildTool -eq "maven") {
     Write-Host "  2. mvn gatling:test -Dgatling.simulationClass=$BasePackage.$SimClass"
 } elseif ($BuildTool -eq "gradle") {
-    Write-Host "  2. gradle gatlingRun-$BasePackage.$SimClass"
+    Write-Host "  2. gradle gatlingRun --simulation $BasePackage.$SimClass"
 } else {
     Write-Host "  2. npm install"
     Write-Host "  3. npm test"
