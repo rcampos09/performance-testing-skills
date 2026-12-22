@@ -60,7 +60,8 @@ metadata:                 # optional
 1. Create `skills/<new-skill-name>/SKILL.md` — the directory name must equal the `name` frontmatter field.
 2. Validate frontmatter against the constraints above before committing.
 3. If the body exceeds ~500 lines, extract reference material into `skills/<new-skill-name>/references/`.
-4. Add the skill to the `Current Skills` table below and to `README.md`.
+4. Run every code example and command before publishing (see "Verify by running" in the standard).
+5. Add the skill to the `Current Skills` table below and to `README.md`.
 
 ## Testing a Skill
 
@@ -77,11 +78,11 @@ skillspector scan skills/<skill-name>/ --no-llm
 skillspector scan skills/<skill-name>/          # needs a model provider; may send file contents to it
 ```
 
-No CRITICAL or HIGH findings may remain. Use `STRICT_TOC=1` with the validator to enforce reference TOCs.
+No CRITICAL or HIGH findings may remain. See "Writing for the scanner" in the standard for what tends to trigger findings.
 
 ### Level 1 — Structural validation (automatic, every push)
 
-The CI workflow (`.github/workflows/validate-skills.yml`) runs `scripts/validate_skills.py` on every push to `main`. It validates frontmatter, name constraints, line count, and evals.json structure. Free, no API key required.
+The CI workflow (`.github/workflows/validate-skills.yml`) runs `scripts/validate_skills.py` on every push to `main`. It validates frontmatter, name constraints (including reserved words), line count, evals.json structure and the minimum of 3 evals, that every `references/` file linked from `SKILL.md` exists, and that references over 100 lines have a table of contents. Free, no API key required.
 
 Run locally before committing:
 
@@ -145,7 +146,7 @@ Create a workspace at ~/skill-creator-workspace/<skill-name>-iteration-1
 
 **After reviewing results**, fix the specific assertion gap in SKILL.md, bump the `version` in frontmatter, commit, and re-run to confirm the fix.
 
-**Baseline benchmarks (reference):**
+**Baseline benchmarks (reference, measured on earlier versions: k6 1.3 and Gatling 1.1; the current versions have not been re-benchmarked):**
 
 | Skill | With skill | Without skill | Delta |
 |---|---|---|---|
@@ -175,13 +176,15 @@ The CLI discovers skills automatically from the `skills/<name>/SKILL.md` path co
 
 ## Current Skills
 
-| Skill | File | Description |
-|---|---|---|
-| `gatling-best-practices` | `skills/gatling-best-practices/SKILL.md` | Guides building production-ready Gatling load test scenarios (Java, Kotlin, Scala, JS, TS) |
-| `performance-testing-strategy` | `skills/performance-testing-strategy/SKILL.md` | Guides QA engineers in designing a complete performance testing strategy (Smoke, Load, Stress, Spike, Endurance) |
-| `k6-best-practices` | `skills/k6-best-practices/SKILL.md` | Guides developers and testers in writing production-ready k6 load test scripts (JavaScript, TypeScript) |
-| `locust-best-practices` | `skills/locust-best-practices/SKILL.md` | Guides developers and testers in writing production-ready Locust load test scripts (Python) |
-| `performance-report-analysis` | `skills/performance-report-analysis/SKILL.md` | Interprets load test results, identifies bottlenecks, and produces technical and business reports |
+| Skill | Version | File | Description |
+|---|---|---|---|
+| `gatling-best-practices` | 1.2.1 | `skills/gatling-best-practices/SKILL.md` | Guides building production-ready Gatling load test scenarios (Java, Kotlin, Scala, JS, TS) |
+| `performance-testing-strategy` | 1.4 | `skills/performance-testing-strategy/SKILL.md` | Guides QA engineers in designing a complete performance testing strategy (Smoke, Load, Stress, Spike, Endurance) |
+| `k6-best-practices` | 1.5 | `skills/k6-best-practices/SKILL.md` | Guides developers and testers in writing production-ready k6 load test scripts (JavaScript, TypeScript) |
+| `locust-best-practices` | 1.3 | `skills/locust-best-practices/SKILL.md` | Guides developers and testers in writing production-ready Locust load test scripts (Python) |
+| `performance-report-analysis` | 1.3 | `skills/performance-report-analysis/SKILL.md` | Interprets load test results, identifies bottlenecks, and produces technical and business reports |
+
+Keep the version here in step with `metadata.version` in each `SKILL.md` and with `CHANGELOG.md`.
 
 ## References
 

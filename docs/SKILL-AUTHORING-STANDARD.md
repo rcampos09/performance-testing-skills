@@ -28,7 +28,7 @@ with the checks of [NVIDIA SkillSpector](https://docs.nvidia.com/skills/scanning
 ## Progressive disclosure
 - `SKILL.md` body under 500 lines (target about 400); it acts as an index and says when to load each reference.
 - References live in `references/`, linked directly from `SKILL.md` (one level deep, never reference → reference).
-- Every reference over 100 lines starts with a table of contents.
+- Every reference over 100 lines starts with a table of contents (the validator fails the build otherwise).
 - Descriptive file names (`EXECUTORS.md`, not `doc2.md`). Forward slashes only.
 
 ## Scripts
@@ -42,6 +42,13 @@ with the checks of [NVIDIA SkillSpector](https://docs.nvidia.com/skills/scanning
 - At least 3 evals in `evals/evals.json`, each with assertions.
 - Benchmark with skill-creator before a release (see `CLAUDE.md`, Level 3); spot-check with Haiku, Sonnet and Opus.
 
+## Verify by running
+Guidance that reads well can still be wrong. In this repo, running the examples found a gRPC interceptor that recorded failed calls as successes, scaffolds that did not build, and formulas that were off by 25% to 50%. For each skill:
+- Run every code example and command against a real target (a local server is enough), including the failure paths: wrong credentials, missing environment variables, an unreachable host.
+- Recompute every number and formula, and check numeric claims (thresholds, durations, version requirements) against official documentation or a measurement. If no source exists, label the value as a heuristic.
+- State the versions an example was verified with, and say plainly what was not tested.
+- Keep claims about a tool's behavior (defaults, exit codes, supported features) tied to what the installed version does, not to memory.
+
 ## Security scan
 ```bash
 python -m pip install --upgrade skillspector   # Python 3.12 or 3.13
@@ -52,8 +59,17 @@ skillspector scan skills/<name>/               # adds semantic analysis; needs a
 - Semantic analysis may send file contents to the configured model provider; run it locally only.
 - Accepted findings go in a `.skillspector-baseline.yaml` with a written justification in the PR.
 
+### Writing for the scanner
+Things that triggered findings in this repo, and what to do instead:
+- Do not quote attack strings, even to warn about them (for example the usual "ignore previous instructions" phrase): the scanner reads them as an injection attempt. Describe the behavior in other words.
+- Keep `curl ... | sh` and similar out of skill text and eval prompts. Use a harmless stand-in command.
+- Avoid unpinned `npx <package>` in instructions (rule RP1); pin a version or use the project's own script.
+- A double-quoted phrase inside bold text (`**"like this"**`) stopped the scanner's parser for the rest of the file (rule AE1). Use a code span instead.
+- Rule AE1 ("referenced artifact not completely inspected") is a coverage gap, not a risk. CI ignores it, but try to find its cause before accepting it.
+
 ## Release checklist
-- [ ] `python scripts/validate_skills.py` passes (use `STRICT_TOC=1` to enforce TOCs)
+- [ ] `python scripts/validate_skills.py` passes
+- [ ] Every code example and command was run, or its claim was checked against a source (see "Verify by running")
 - [ ] SkillSpector static and semantic scans: no CRITICAL or HIGH
 - [ ] Version bumped in frontmatter and recorded in `CHANGELOG.md`
 - [ ] Evals benchmarked, delta at or above the baseline
