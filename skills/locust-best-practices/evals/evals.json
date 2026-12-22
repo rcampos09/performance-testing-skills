@@ -117,7 +117,7 @@
       "id": 5,
       "name": "csv-data-parameterization",
       "prompt": "I need each virtual user in my Locust test to log in with different credentials from a CSV file called users.csv with columns username,password. I have 500 users in the file and expect to run 100 VUs. How do I load and distribute the CSV data without all users sharing the same row?",
-      "expected_output": "Complete solution loading CSV once at module level (not inside the class or on_start) using csv module or pandas. Uses an iterator or index based on user_id or a queue to distribute rows across VUs. Stores per-user credentials as self.username/self.password in on_start. Handles the case where VU count exceeds CSV rows (cycling).",
+      "expected_output": "Complete solution loading CSV once at module level (not inside the class or on_start) using csv module or pandas. Uses a shared iterator such as itertools.cycle (or a queue or counter) -- Locust users have no built-in index attribute -- to distribute rows across VUs. Stores per-user credentials as self.username/self.password in on_start. Handles the case where VU count exceeds CSV rows (cycling).",
       "assertions": [
         {
           "name": "loads_csv_at_module_level",
@@ -125,7 +125,7 @@
         },
         {
           "name": "distributes_rows_across_vus",
-          "description": "Each VU gets a different row using user_id index, modulo cycling, or a queue — not all VUs using row 0"
+          "description": "Each VU gets a different row using a shared iterator (itertools.cycle), a queue, or a counter -- not all VUs using row 0, and not a non-existent self.user_id"
         },
         {
           "name": "stores_credentials_as_instance_attrs",
@@ -133,7 +133,7 @@
         },
         {
           "name": "handles_vu_count_exceeds_csv",
-          "description": "Solution handles the case where number of VUs exceeds CSV rows (e.g., using modulo: users[self.user_id % len(users)])"
+          "description": "Solution handles the case where the number of VUs exceeds the CSV rows (for example itertools.cycle, or modulo over a shared counter)"
         }
       ]
     },
@@ -197,11 +197,11 @@
       "id": 8,
       "name": "ci-cd-exit-code-on-sla-breach",
       "prompt": "I'm running Locust in our CI/CD pipeline with --headless but the build always passes even when p95 response time is above our 800ms SLA and error rate is above 1%. How do I make the Locust process exit with a non-zero code when SLAs are breached so the pipeline fails automatically?",
-      "expected_output": "Explains that Locust exits 0 by default regardless of stats. Fix uses the quitting event hook to check stats.total metrics and set environment.process_exit_code = 1 when SLAs are breached. Shows complete implementation checking fail_ratio > 0.01 and get_response_time_percentile(0.95) > 800.",
+      "expected_output": "Explains that Locust never evaluates response-time percentiles (it only exits 1 by default when requests fail), so an SLA gate needs a hook. Fix uses the quitting event hook to check stats.total metrics and set environment.process_exit_code = 1 when SLAs are breached. Shows complete implementation checking fail_ratio > 0.01 and get_response_time_percentile(0.95) > 800.",
       "assertions": [
         {
           "name": "identifies_root_cause",
-          "description": "Explains that Locust always exits with code 0 by default — it does not fail automatically on SLA breaches"
+          "description": "Explains that Locust does not check response-time SLAs by itself (by default it only exits non-zero when requests fail), so the pipeline needs an explicit SLA check"
         },
         {
           "name": "uses_quitting_event",
@@ -218,6 +218,126 @@
         {
           "name": "checks_p95",
           "description": "Checks stats.total.get_response_time_percentile(0.95) against the 800ms threshold"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "login-failure-creates-noise",
+      "prompt": "My Locust test shows 100% failures. I have a login in on_start that stores self.token, and tasks that send it as a Bearer token. The stats table shows 5 failures for POST /auth/login but 400 failures for GET /api/items and POST /api/items, all 401. The password in my env var is wrong, I know that. But why are there so many failures on the other endpoints, and how should the locustfile handle a failed login?",
+      "expected_output": "Explains that users whose login failed keep running tasks with no valid token, so every task request fails and drowns the one real failure. Fix: initialize self.token = None, and after the login block call self.stop() when the token is still None, so the user ends instead of sending requests that must fail.",
+      "assertions": [
+        {
+          "name": "explains_noise_cause",
+          "description": "Explains that users keep running tasks after the login failed, producing requests that must fail"
+        },
+        {
+          "name": "stops_the_user",
+          "description": "Ends the user when login fails, using self.stop() (or StopUser inside a task) rather than continuing with a None token"
+        },
+        {
+          "name": "keeps_login_failure_visible",
+          "description": "The login failure is still reported with response.failure() inside catch_response"
+        },
+        {
+          "name": "no_hardcoded_credentials",
+          "description": "Credentials still come from environment variables"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "missing-env-var-does-not-stop-test",
+      "prompt": "I added a check in an events.test_start listener that raises ValueError if TEST_USER or TEST_PASSWORD is missing, but when I forget to export them Locust still starts, users spawn, and then I get KeyError: 'TEST_USER' errors in the greenlets. How do I make the run stop immediately with a clear message?",
+      "expected_output": "Explains that an exception in an event listener is only logged and does not stop the test. Moves the check to module level of the locustfile, raising SystemExit with a clear message listing the missing variables, before any user spawns.",
+      "assertions": [
+        {
+          "name": "explains_listener_does_not_stop",
+          "description": "Explains that an exception inside a test_start listener is only logged and the run continues"
+        },
+        {
+          "name": "module_level_check",
+          "description": "Moves the validation to module level of the locustfile (executed when the file loads)"
+        },
+        {
+          "name": "uses_system_exit_with_message",
+          "description": "Raises SystemExit (or equivalent) with a message that names the missing variables"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "grpc-interceptor-hides-failures",
+      "prompt": "I load test a gRPC service with Locust using an interceptor that wraps method(request, call_details) in try/except grpc.RpcError and then fires events.request. The server returns NOT_FOUND for some ids, the Locust log is full of _InactiveRpcError tracebacks, but the stats table shows 0 failures. Also my pip install of grpc-gevent fails. What is wrong?",
+      "expected_output": "Explains that method(...) returns a future and the RPC error only surfaces when the result is requested, outside the try/except, so the interceptor records every call as a success. Fix: wait for the call inside the interceptor with call.exception(), fire the event with that exception, return the call, and catch grpc.RpcError in the task. Explains there is no grpc-gevent package: gevent support is grpc.experimental.gevent.init_gevent() from grpcio.",
+      "assertions": [
+        {
+          "name": "explains_future_semantics",
+          "description": "Explains that the interceptor receives a future/call object and the error only appears when the result or exception is requested"
+        },
+        {
+          "name": "waits_for_call_in_interceptor",
+          "description": "The fixed interceptor calls call.exception() (or call.result()) before firing the request event"
+        },
+        {
+          "name": "passes_exception_to_event",
+          "description": "The exception is passed to events.request.fire so the call counts as a failure"
+        },
+        {
+          "name": "catches_rpc_error_in_task",
+          "description": "The task catches grpc.RpcError so the error is not reported twice"
+        },
+        {
+          "name": "correct_gevent_import",
+          "description": "Uses grpc.experimental.gevent (init_gevent) from grpcio and does not recommend a grpc-gevent package"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "name": "distributed-csv-duplicate-rows",
+      "prompt": "I run Locust with --processes 4 (and later on several machines) and each virtual user takes the next row of users.csv with an itertools.cycle at module level. My backend rejects the run because the same account is logged in twice at the same time. Why does this happen when the CSV has plenty of rows, and how do I fix it?",
+      "expected_output": "Explains that each worker process loads the locustfile and its own iterator, so every worker starts at row 1 and users on different workers share rows. Fix: split the rows per worker using environment.runner.worker_index and the number of workers (expect_workers for --processes, or an environment variable on separate machines), for example USERS[index::count], and requires at least as many rows as workers.",
+      "assertions": [
+        {
+          "name": "explains_per_worker_iterator",
+          "description": "Explains that every worker process has its own copy of the iterator, so rows repeat across workers"
+        },
+        {
+          "name": "shards_by_worker_index",
+          "description": "Splits the rows per worker using the worker index (environment.runner.worker_index) and the worker count"
+        },
+        {
+          "name": "handles_non_distributed_case",
+          "description": "The solution still works in a single process (worker index 0, count 1)"
+        },
+        {
+          "name": "mentions_row_count_limit",
+          "description": "Mentions that there must be at least as many rows as workers"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "name": "target-rps-with-constant-throughput",
+      "prompt": "I need my Locust test to hold exactly 100 requests per second against /api/orders regardless of how slow the server gets, so I used wait_time = constant_throughput(2) with 50 users, because I read that it keeps a fixed RPS. Is that correct? What will happen if the response time rises to 2 seconds?",
+      "expected_output": "Explains that constant_throughput(2) caps each user at 2 task runs per second and Locust is a closed model: total RPS is users x 2 only while every task finishes within 0.5 seconds; when a task takes 2 seconds the user cannot keep up, the wait becomes 0 and RPS falls to about users / latency (25 RPS here). Suggests sizing users from the expected latency and verifying the real rate in the results, or driving the ramp with a LoadTestShape.",
+      "assertions": [
+        {
+          "name": "per_user_cap",
+          "description": "Explains that constant_throughput is a rate per user, not a global RPS target"
+        },
+        {
+          "name": "closed_model",
+          "description": "States that Locust is a closed model and that RPS drops when latency exceeds the interval"
+        },
+        {
+          "name": "computes_the_impact",
+          "description": "Calculates or states that with 2s responses the rate falls well below 100 RPS (about 25 RPS with 50 users)"
+        },
+        {
+          "name": "gives_practical_advice",
+          "description": "Recommends sizing users from latency, checking the real request rate in the results, or using a LoadTestShape"
         }
       ]
     }

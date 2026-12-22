@@ -2,16 +2,19 @@
 name: locust-best-practices
 description: >
   Guides developers and testers in writing, fixing, and structuring Locust load test
-  scripts in Python. Use this skill whenever the user mentions Locust, locustfile,
-  HttpUser, TaskSet, load testing with Python, virtual users, spawn rate, wait_time,
-  catch_response, LoadTestShape, ramp-up stages, or wants to benchmark an API or
-  service using Locust — even if they do not explicitly say "Locust" or "load test".
+  scripts (locustfiles) in Python. Use when the user mentions Locust, a locustfile,
+  HttpUser, TaskSet, wait_time, catch_response, LoadTestShape, spawn rate, or the
+  Locust CLI flags, asks to fix, review, or distribute a Locust test, or wants to
+  benchmark an HTTP, WebSocket, or gRPC service with Locust. Not for k6 or Gatling
+  scripts (use k6-best-practices or gatling-best-practices), planning a test strategy
+  (use performance-testing-strategy), or interpreting results (use
+  performance-report-analysis).
 license: MIT
-compatibility: "Claude Code, Cursor, Windsurf. Requires Python 3.8+ and locust installed (pip install locust)."
+compatibility: "Claude Code, Cursor, Windsurf. Requires Python 3.11+ (the requirement of current Locust releases) and locust installed (pip install locust)."
 model: sonnet
 metadata:
   author: rcampos
-  version: "1.2"
+  version: "1.3"
   tags: [locust, load-testing, performance, python]
 ---
 
@@ -25,9 +28,23 @@ and proper response validation.
 
 When producing or fixing a locustfile, always deliver three things:
 
-1. **A complete, runnable locustfile** — never a partial snippet.
+1. **A complete, runnable locustfile**, never a partial snippet.
 2. **The exact run command** with all flags needed (`--headless`, `-u`, `-r`, `-t`, `--host`).
 3. **A one-line explanation** of the wait_time strategy chosen and why it fits the load goal.
+
+## Workflow
+
+Copy this checklist and tick it off:
+
+```
+- [ ] 1. Gather context (goal, protocol, workload, auth, data)
+- [ ] 2. Load only the references the request needs
+- [ ] 3. Generate the full locustfile from the template in Step 4
+- [ ] 4. Check it against every item in Common Mistakes
+- [ ] 5. Smoke test: `locust -f locustfile.py --headless -u 1 -r 1 -t 10s --only-summary`
+        and confirm exit code 0, no tracebacks, and 0 failures
+- [ ] 6. If the smoke test fails, fix and repeat step 5. Deliver only when it passes.
+```
 
 ---
 
@@ -37,17 +54,18 @@ Ask only what is unknown:
 
 - **Goal:** New locustfile · Fix existing locustfile · Specific API question
 - **Protocol:** HTTP/REST (default) · WebSocket · gRPC
-- **Workload:** Fixed concurrent users or fixed arrival rate (RPS)?
+- **Workload:** Fixed concurrent users or a target request rate (RPS)?
 - **Auth:** None · Login on start · Token from environment variable?
 - **Data:** Static · CSV file · Generated per user?
 
-**Only load [references/SHAPES.md](references/SHAPES.md) when the user asks about custom load profiles, multi-stage ramps, spike simulation, or `LoadTestShape`.**
+Load a reference only when its trigger applies:
 
-**Only load [references/PROTOCOLS.md](references/PROTOCOLS.md) when the user mentions WebSocket, gRPC, or testing non-HTTP protocols.** Contains custom client wrappers, `events.request.fire()` pattern, and protocol compatibility notes.
-
-**Only load [references/DESIGN-PATTERNS.md](references/DESIGN-PATTERNS.md) when the user asks about project structure, multiple user classes, TaskSet, shared auth helpers, CSV data loading at scale, modular locustfiles, or multi-file organization.**
-
-**Only load [references/RUNNING.md](references/RUNNING.md) when the user asks about headless mode, CI/CD integration, exit codes, SLA-based build failures, distributed testing, master/worker setup, multiple cores, logging to file, or custom log levels.**
+| Reference | Load when the user asks about |
+|---|---|
+| [references/SHAPES.md](references/SHAPES.md) | Custom load profiles, multi-stage ramps, spike simulation, `LoadTestShape` |
+| [references/PROTOCOLS.md](references/PROTOCOLS.md) | WebSocket, gRPC, or any non-HTTP protocol (client wrappers, `events.request.fire()`, library compatibility) |
+| [references/DESIGN-PATTERNS.md](references/DESIGN-PATTERNS.md) | Project structure, multiple user classes, `TaskSet`, shared auth helpers, CSV data at scale (including distributed runs), modular locustfiles |
+| [references/RUNNING.md](references/RUNNING.md) | Headless mode, CI/CD, exit codes, SLA-based build failures, distributed testing (master/worker, multiple cores), logging |
 
 ---
 
@@ -122,15 +140,20 @@ class MyUser(HttpUser):
         self.client.get("/profile", headers={"Authorization": f"Bearer {self.token}"})
 ```
 
+If the login fails, end that user with `self.stop()` (see the template in Step 4). Otherwise it keeps sending requests that must fail, and those failures bury the real cause.
+
 ### 3.4 Choose `wait_time` based on the load goal
 
 | Goal | wait_time | Why |
 |---|---|---|
 | Simulate real users with think time | `between(1, 5)` | Realistic pacing |
-| Maintain fixed RPS regardless of latency | `constant_throughput(2)` | Open model — 2 tasks/sec per user |
-| Reproduce exact user pacing | `constant(1)` | Fixed interval |
+| Each user runs a task at a steady rate | `constant_throughput(2)` | At most 2 task runs per second per user |
+| Fixed time between the starts of two runs | `constant_pacing(1)` | Inverse of `constant_throughput`: one run every second |
+| Fixed pause after each task | `constant(1)` | Think time of exactly 1 second |
 
-> **Never use `wait_time = constant(0)`** — zero think time generates 10–100× more load than real users and produces unrealistic results.
+Locust is a **closed model**: the number of users is fixed. `constant_throughput(r)` caps the rate of *each* user, so total RPS is about `users × r` only while each task finishes within `1 / r` seconds; a slower task simply runs back to back. To hit a target RPS, size the user count from the expected latency, or drive the ramp with a `LoadTestShape`, and confirm the real rate in the results.
+
+> **Never use `wait_time = constant(0)`**: zero think time generates 10–100× more load than real users and produces unrealistic results.
 
 ### 3.5 Use `@task` weight to reflect real traffic distribution
 
@@ -157,13 +180,18 @@ class ShopUser(HttpUser):
 
 ```python
 import os
-import json
-from locust import HttpUser, task, between, events
+
+from locust import HttpUser, task, between
 
 # ---------------------------------------------------------------------------
-# Block 1 — Config
+# Block 1 — Config. Fail fast: a missing variable must stop the run before any traffic.
 # ---------------------------------------------------------------------------
 BASE_URL = os.environ.get("TARGET_HOST", "http://localhost:8080")
+
+missing = [v for v in ("TEST_USER", "TEST_PASSWORD") if not os.environ.get(v)]
+if missing:
+    raise SystemExit(f"Missing required environment variables: {', '.join(missing)}")
+
 
 # ---------------------------------------------------------------------------
 # Block 2 — User class
@@ -174,6 +202,7 @@ class ApiUser(HttpUser):
 
     def on_start(self):
         """Runs once per virtual user before any task executes."""
+        self.token = None
         with self.client.post(
             "/auth/login",
             json={
@@ -186,7 +215,9 @@ class ApiUser(HttpUser):
                 self.token = response.json()["access_token"]
             else:
                 response.failure(f"Login failed: {response.status_code}")
-                self.token = None
+
+        if self.token is None:
+            self.stop()  # no session: end this user instead of sending requests that must fail
 
     def _auth_headers(self):
         return {"Authorization": f"Bearer {self.token}"}
@@ -213,22 +244,14 @@ class ApiUser(HttpUser):
                 response.failure(f"POST /api/items failed: {response.status_code}")
 
 # ---------------------------------------------------------------------------
-# Block 3 — Events (optional)
-# ---------------------------------------------------------------------------
-@events.test_start.add_listener
-def on_test_start(environment, **kwargs):
-    print("Test started — verifying environment variables...")
-    for var in ["TEST_USER", "TEST_PASSWORD"]:
-        if not os.environ.get(var):
-            raise ValueError(f"Missing required env var: {var}")
-
-# ---------------------------------------------------------------------------
 # Run command (headless):
 # TEST_USER=alice TEST_PASSWORD=secret locust -f locustfile.py \
 #   --headless -u 50 -r 5 -t 5m --host http://your-api.com \
 #   --html report.html --csv results
 # ---------------------------------------------------------------------------
 ```
+
+Put the required-variable check at module level, as above. A check inside an `events.test_start` listener does **not** stop the test: Locust only logs the exception and the users start anyway.
 
 ---
 
@@ -243,7 +266,7 @@ Every unique URL path creates a new row in the stats table. Parameterized paths 
 ### 3. Shared mutable state between users
 Locust users run in greenlets (gevent), not threads, but shared state still causes race conditions in logic. Always store per-user state (`self.token`, `self.cart_id`) as instance attributes.
 
-When loading credentials from CSV, store **all fields** as instance attributes in `on_start` — not just one:
+When loading credentials from CSV, store **all fields** as instance attributes in `on_start`, not just one:
 ```python
 # Wrong — only stores username, password is lost
 self.username = row["username"]
@@ -253,11 +276,13 @@ self.username = row["username"]
 self.password = row["password"]
 ```
 
+In a **distributed** run, each worker process loads the CSV on its own and starts from row 1, so users on different workers share rows. Split the rows per worker (see `references/DESIGN-PATTERNS.md`).
+
 ### 4. `wait_time = constant(0)` or no `wait_time`
 Omitting think time generates unrealistic load and will saturate your test machine before the target system. Always define a meaningful `wait_time`.
 
 ### 5. Hardcoded host and credentials
-Never hardcode `host`, usernames, or passwords. Always use environment variables:
+Never hardcode `host`, usernames, or passwords. Always use environment variables, and validate the required ones when the file loads (Step 4):
 ```python
 host = os.environ.get("TARGET_HOST", "http://localhost:8080")
 ```
@@ -265,8 +290,11 @@ host = os.environ.get("TARGET_HOST", "http://localhost:8080")
 ### 6. Asserting only status code, not response body
 A 200 with `{"error": "token expired"}` will pass a status-only check. Always validate the response body for business logic correctness.
 
-### 7. Using `FastHttpUser` without understanding the tradeoff
-`FastHttpUser` uses `geventhttpclient` instead of `requests`. It is faster but does **not** support all `requests` features (cookies jar, some auth helpers). Only use it when you have proven a throughput bottleneck in the test runner itself, not the target system.
+### 7. Carrying on after a failed login
+A user whose `on_start` login failed keeps running tasks with no valid session. Every request fails, which hides the one real failure (the login) behind noise. End that user with `self.stop()`.
+
+### 8. Using `FastHttpUser` without understanding the tradeoff
+`FastHttpUser` uses `geventhttpclient` instead of `requests`. It exposes the same API in most cases (cookies included) and uses less CPU on the load generator, but features specific to `requests` (session adapters, custom auth classes) do not carry over. Switch only when the load generator's CPU is the proven bottleneck, not the target system, and compare a short run against `HttpUser` first.
 
 ---
 
@@ -294,6 +322,8 @@ locust -f locustfile.py --headless -u 50 -r 5 -t 5m
 # Open web UI (no --headless) — useful for interactive exploration
 locust -f locustfile.py --host https://api.example.com
 ```
+
+Locust exits with code **1** when any request failed (`--exit-code-on-error`, default 1) and 0 otherwise. It does not check response-time thresholds; see `references/RUNNING.md` to fail a build on an SLA.
 
 **Flag reference:**
 
