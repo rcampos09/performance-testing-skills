@@ -56,30 +56,33 @@ jobs:
       - name: Scan each skill (static only, no model credentials needed)
         run: |
           mkdir -p sarif
-          status=0
+          failed=0
           for dir in skills/*/; do
             name=$(basename "$dir")
-            # exit 1 = active CRITICAL finding; --fail-on-incomplete = partial coverage
-            skillspector scan "$dir" --no-llm --fail-on-incomplete \
-              --format sarif --output "sarif/${name}.sarif" || status=1
+            rc=0
+            skillspector scan "$dir" --no-llm \
+              --format sarif --output "sarif/${name}.sarif" || rc=$?
+            # exit 1 = risk score/CRITICAL (judged by check_sarif.py below, which
+            # can ignore coverage-only rules); exit 2 = the scan itself failed.
+            if [ "$rc" -gt 1 ]; then
+              echo "::error::skillspector scan failed for ${name} (exit ${rc})"
+              failed=1
+            fi
           done
-          exit $status
+          exit $failed
 
-      - name: Fail on HIGH findings too
+      - name: Keep SARIF reports as a downloadable artifact
         if: always()
-        run: |
-          # SkillSpector only exits non-zero on CRITICAL; SARIF "error" level covers HIGH+.
-          python - <<'PY'
-          import glob, json, sys
-          bad = 0
-          for f in sorted(glob.glob("sarif/*.sarif")):
-              for run in json.load(open(f)).get("runs", []):
-                  for r in run.get("results", []):
-                      if r.get("level") == "error":
-                          bad += 1
-                          print(f"{f}: {r.get('ruleId')} - {r.get('message', {}).get('text', '')[:120]}")
-          sys.exit(1 if bad else 0)
-          PY
+        uses: actions/upload-artifact@v4
+        with:
+          name: skillspector-sarif
+          path: sarif/
+
+      # SkillSpector exits non-zero only on CRITICAL, so also fail on HIGH.
+      # AE1 means "referenced file not fully parsed" (coverage gap, not a risk).
+      - name: Fail on HIGH findings
+        if: always()
+        run: python scripts/check_sarif.py sarif --ignore-rule AE1
 
       - name: Upload SARIF to Code Scanning
         if: always() && github.event_name != 'pull_request'

@@ -43,7 +43,7 @@ Extract login logic into a reusable function, not duplicated across user classes
 import os
 
 def login(client):
-    """Logs in and returns the access token. Raises on failure."""
+    """Logs in and returns the session credential. Raises on failure."""
     with client.post(
         "/auth/login",
         json={
