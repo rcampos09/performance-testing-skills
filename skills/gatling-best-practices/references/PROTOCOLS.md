@@ -16,6 +16,12 @@ protocols beyond HTTP/REST. HTTP is already covered in SKILL.md.
 > if they want to evaluate. For IoT load testing on Community Edition,
 > recommend HTTP-based alternatives (REST APIs over the MQTT broker's HTTP interface).
 
+## Table of Contents
+- [WebSocket](#websocket)
+- [MQTT](#mqtt)
+- [JMS](#jms)
+- [Protocol Selection](#protocol-selection)
+
 ---
 
 ## WebSocket
@@ -59,7 +65,7 @@ ScenarioBuilder scn = scenario("WebSocket")
 <dependency>
   <groupId>io.gatling</groupId>
   <artifactId>gatling-mqtt</artifactId>
-  <version>3.14.5</version>
+  <version>3.17.0</version>
   <scope>test</scope>
 </dependency>
 ```
@@ -67,7 +73,7 @@ ScenarioBuilder scn = scenario("WebSocket")
 ### Extra Gradle dependency
 
 ```groovy
-gatling 'io.gatling:gatling-mqtt:3.14.5'
+gatling 'io.gatling:gatling-mqtt:3.17.0'
 ```
 
 ```java
@@ -119,7 +125,7 @@ ScenarioBuilder scn = scenario("MQTT Pub/Sub")
 <dependency>
   <groupId>io.gatling</groupId>
   <artifactId>gatling-jms</artifactId>
-  <version>3.14.5</version>
+  <version>3.17.0</version>
   <scope>test</scope>
 </dependency>
 <!-- Add your JMS provider (e.g. ActiveMQ) -->

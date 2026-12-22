@@ -109,6 +109,27 @@ Improved `open()` error distinction, import ordering, TS setup, and modular trig
 
 ## gatling-best-practices
 
+### [1.2] — 2026-12-22 (standards alignment + scaffold fixes verified by running them)
+
+**Scaffold fixes.** Every generated project was built and run against a local HTTP server (Gatling 3.17.0, Java 21, Gradle 9.3, Node 24). Running the generated output exposed the failures below (Java + Maven and Scala + Maven needed no template fix):
+- **TypeScript/JavaScript crashed on first run** with `ReferenceError: process is not defined`: the templates used `process.env`, which does not exist in Gatling's JS runtime. They now use `getEnvironmentVariable` (also fixed in `DESIGN-PATTERNS.md`).
+- **JS/TS feeder not found:** `users.csv` was written to `src/resources/`; Gatling reads `resources/` at the project root.
+- **Gradle (all languages) failed to build:** no language plugin before `io.gatling.gradle`, no `repositories`, and sources under `src/test/` instead of `src/gatling/`. The pinned Gradle 8.7 wrapper properties (without `gradlew`) and the claim that Gradle 9 is unsupported were wrong and are removed.
+- **Kotlin + Gradle:** `status().`is`(200)` lost `is` inside the unquoted heredoc (backticks ran as a command), and `percentile(95)` needs a Double.
+- **Kotlin + Maven:** `src/test/kotlin` was not a test source root and `kotlin-stdlib` was missing.
+- **Package directory** was created with literal backslashes (`com\/example\/perf`).
+- `scaffold.ps1`: JS/TS declared a non-existent npm package (`@gatling.io/sdk`) and wrote no simulation; it now stops with a clear message (PowerShell was not available to test a port). Not tested: the JVM paths of `scaffold.ps1`.
+- Hardening: the scripts refuse to write into an existing directory and validate the package and class name.
+- Run commands: `gradle gatlingRun --simulation <class>` (the `gatlingRun-<class>` task does not exist); `npm test` instead of an unpinned `npx`.
+- Gatling and plugin versions 3.14.5 → 3.17.0 (verified with Maven and Gradle).
+
+**Skill changes:**
+- `SKILL.md` reduced from 496 to ~290 lines. Block details moved to `references/DSL-REFERENCE.md`; layouts, build files and a failure lookup table moved to `references/PROJECT-SETUP.md`. A table in Step 1 states when to load each reference.
+- Description rewritten: Gatling-specific triggers and explicit "not for" boundaries. Added `model: sonnet`, a workflow checklist with a validate loop, and table of contents in all references.
+- Evals: new eval 5 (JS/TS environment variables) and eval 6 (Gradle language plugin error); updated the Gradle and TypeScript run-command expectations.
+
+**SkillSpector (static):** the three unpinned `npx gatling` findings (RP1) are gone. Remaining: LP3, a warning that the skill declares no tool scope although its scripts read environment variables and the generated projects reference the network.
+
 ### [1.1] — 2026-03-14
 
 **Benchmark (iteration 1):**

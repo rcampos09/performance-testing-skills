@@ -134,7 +134,7 @@ title "Resources"
 RES_DIRS=(
   "${PROJECT_DIR}/src/test/resources"      # Maven
   "${PROJECT_DIR}/src/gatling/resources"   # Gradle Gatling plugin
-  "${PROJECT_DIR}/src/resources"
+  "${PROJECT_DIR}/resources"              # JS/TS (project root)
 )
 RES_FOUND=false
 for dir in "${RES_DIRS[@]}"; do
