@@ -64,7 +64,20 @@ metadata:                 # optional
 
 ## Testing a Skill
 
-There are three levels of testing, from fastest to most thorough.
+There are four levels of testing, from fastest to most thorough. All skills must follow
+[docs/SKILL-AUTHORING-STANDARD.md](docs/SKILL-AUTHORING-STANDARD.md).
+
+### Level 0 — Security scan (every push, also run locally)
+
+CI runs [NVIDIA SkillSpector](https://docs.nvidia.com/skills/scanning-agent-skills) statically (`--no-llm`, SARIF) on every skill. Run it locally, including the semantic (LLM) analysis, before opening a PR:
+
+```bash
+python -m pip install --upgrade skillspector   # Python 3.12 or 3.13
+skillspector scan skills/<skill-name>/ --no-llm
+skillspector scan skills/<skill-name>/          # needs a model provider; may send file contents to it
+```
+
+No CRITICAL or HIGH findings may remain. Use `STRICT_TOC=1` with the validator to enforce reference TOCs.
 
 ### Level 1 — Structural validation (automatic, every push)
 

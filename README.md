@@ -47,6 +47,12 @@ Each skill delivers:
 | k6 | latest (`brew install k6` / `apt install k6` / `choco install k6`) |
 | Python (Locust) | 3.8+ (`pip install locust`) |
 
+## Quality & security
+
+Every skill follows the [Skill Authoring Standard](docs/SKILL-AUTHORING-STANDARD.md)
+(based on Anthropic's skill best practices) and is scanned in CI with
+[NVIDIA SkillSpector](https://docs.nvidia.com/skills/scanning-agent-skills).
+
 ## Author
 
 **Rodrigo Campos Tapia**
