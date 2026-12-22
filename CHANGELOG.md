@@ -10,6 +10,24 @@ Format: `[version] — date | benchmark results | key findings | what was fixed`
 
 ## locust-best-practices
 
+### [1.3] — 2026-12-22 (standards alignment + guidance verified by running it)
+
+Every example and claim was run against Locust 2.48.0 with local HTTP, WebSocket and gRPC servers. What failed or was wrong:
+- **gRPC interceptor reported failed calls as successes** (stats showed 0% failures while the log filled with `_InactiveRpcError`): `method(...)` returns a future and the error only surfaces when the result is requested, outside the `try/except`. It now waits with `call.exception()`; the task catches `grpc.RpcError`. The example also installed a `grpc-gevent` package that does not exist on PyPI and imported `grpc_gevent`; gevent support is `grpc.experimental.gevent` in `grpcio`, and the `grpc-interceptor` install was missing.
+- **WebSocket client raised `UnboundLocalError`** on any failed send or receive (`result` was only defined inside the `try`).
+- **CSV loader gave the same rows to users on different workers** in distributed runs (4 users, 4 rows, 2 workers: rows 1 and 2 used twice, 3 and 4 never). Rows are now split per worker with `worker_index`; a worker with no rows logs an error and quits.
+- **The standard template misbehaved on failure:** after a failed login, users kept sending requests with `Bearer None` (16 of 21 requests were noise); now `self.stop()`. The environment check inside a `test_start` listener did not stop the run (Locust only logs listener exceptions); it now runs at import and exits with a clear message.
+- `constant_throughput` was described as an open model with fixed RPS; it is a per-user rate cap in a closed model.
+- `compatibility` said Python 3.8+; current Locust requires 3.11+.
+- `FastHttpUser`: the claim that it lacks cookie support was false (verified).
+- `weight` sets the share of users, not of traffic. The claim that login in `__init__` fails because the client is not initialized was false when `super().__init__()` runs first.
+- `RUNNING.md`: Locust exits 1 by default when requests fail (the old text said 0); `--processes` cannot be combined with `--master` and is unsupported on Windows (except WSL); the SLA listener now reports every breach instead of only the first and no longer gates on the mean; `upload-artifact@v4` → `v7`; a log field named `user_id` held the user count.
+- Evals: `self.user_id` (which does not exist in Locust) was accepted as a valid solution in eval 5; the exit-code eval 8 asserted the wrong default. Added evals 9-13 (failed login noise, env check that does not stop the run, gRPC hidden failures, distributed CSV rows, `constant_throughput` and RPS).
+
+**Structure:** description rewritten (Locust-specific triggers, "not for" boundaries), workflow checklist with a smoke-test loop, reference-loading table, table of contents in all references.
+
+**SkillSpector (static):** score 16 → 9 (`SAFE`), coverage 100%; the `EA4` warning ("loop forever" wording in a TaskSet note) is gone.
+
 ### [1.1] — 2026-03-15 (iteration 1 — fixes applied)
 
 **Benchmark (iteration 1):**

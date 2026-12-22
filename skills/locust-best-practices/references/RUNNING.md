@@ -5,6 +5,12 @@
 Load when the user asks about: CI/CD integration, headless mode, exit codes, distributed
 testing, master/worker setup, Docker, multiple cores, logging to file, or custom log levels.
 
+## Table of Contents
+- [1. Headless Mode (no Web UI)](#1-headless-mode-no-web-ui)
+- [2. CI/CD Integration — Controlling Exit Code](#2-cicd-integration--controlling-exit-code)
+- [3. Distributed Mode](#3-distributed-mode)
+- [4. Logging](#4-logging)
+
 ---
 
 ## 1. Headless Mode (no Web UI)
@@ -47,31 +53,31 @@ locust -f locustfile.py --headless \
 
 ## 2. CI/CD Integration — Controlling Exit Code
 
-By default Locust exits with code 0 even if thresholds are breached. To fail a CI build
-on SLA violations, hook into the `quitting` event:
+By default Locust exits with code **1** when any request failed (`--exit-code-on-error`, default 1)
+and 0 otherwise. It does not know your response-time SLAs, so a run that is slow but error-free
+still exits 0. To fail a CI build on SLA violations, hook into the `quitting` event:
 
 ```python
 from locust import events
 
+
 @events.quitting.add_listener
 def assert_stats(environment, **kwargs):
-    """Fail CI if any SLA is breached. Set exit code before process exits."""
+    """Fail CI if any SLA is breached. Set the exit code before the process exits."""
     stats = environment.stats.total
+    p95 = stats.get_response_time_percentile(0.95)
 
+    breaches = []
     if stats.fail_ratio > 0.01:
-        environment.process_exit_code = 1
-        print(f"FAIL: error rate {stats.fail_ratio:.1%} > 1%")
+        breaches.append(f"error rate {stats.fail_ratio:.1%} > 1%")
+    if p95 > 800:
+        breaches.append(f"p95 {p95:.0f}ms > 800ms")
 
-    elif stats.get_response_time_percentile(0.95) > 800:
+    if breaches:
         environment.process_exit_code = 1
-        print(f"FAIL: p95 {stats.get_response_time_percentile(0.95)}ms > 800ms")
-
-    elif stats.avg_response_time > 200:
-        environment.process_exit_code = 1
-        print(f"FAIL: avg response {stats.avg_response_time:.0f}ms > 200ms")
-
+        print("FAIL: " + "; ".join(breaches))   # every breach, not just the first
     else:
-        environment.process_exit_code = 0
+        environment.process_exit_code = 0       # tolerates up to 1% failed requests
         print("PASS: all SLAs met")
 ```
 
@@ -90,7 +96,7 @@ def assert_stats(environment, **kwargs):
     TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
 
 - name: Upload report
-  uses: actions/upload-artifact@v4
+  uses: actions/upload-artifact@v7
   if: always()
   with:
     name: locust-report
@@ -117,12 +123,14 @@ def assert_stats(environment, **kwargs):
 
 Use distributed mode when a single process cannot generate enough load (CPU-bound at the
 test runner, not the target). Each worker runs one process; each process can handle
-thousands of VUs via gevent.
+thousands of VUs via gevent. Each worker loads its own copy of the locustfile, so data
+such as a CSV must be split per worker (see `DESIGN-PATTERNS.md`, Pattern 2).
 
 ### Single machine — multiple cores
 
 ```bash
 # Auto-detect and use all available CPU cores
+# (--processes is marked experimental and is not supported on Windows, except in WSL)
 locust -f locustfile.py --processes -1
 
 # Explicit core count
@@ -163,7 +171,7 @@ locust -f - --worker --master-host 10.0.0.1 --processes 4
 | `--master-host` | Worker | Master IP/hostname (default: localhost) |
 | `--master-port` | Both | Communication port (default: 5557) |
 | `--expect-workers N` | Master | Wait for N workers before starting headless test |
-| `--processes N` | Both | Spawn N worker processes on same machine (`-1` = all cores) |
+| `--processes N` | Worker, or standalone on one machine | Spawn N worker processes on the same machine (`-1` = all cores). **Cannot be combined with `--master`** (Locust rejects it); run it alone on a single machine, or with `--worker` on each worker machine |
 
 **Rules for distributed mode:**
 - Python's GIL limits one core per process — run one worker process per CPU core.
@@ -224,7 +232,7 @@ class ApiUser(HttpUser):
                     "event": "request_failed",
                     "url": "/items",
                     "status": response.status_code,
-                    "user_id": self.environment.runner.user_count,
+                    "active_users": self.environment.runner.user_count,
                 }))
                 response.failure(f"Status {response.status_code}")
 ```

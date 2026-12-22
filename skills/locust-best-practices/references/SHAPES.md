@@ -17,6 +17,14 @@ class MyShape(LoadTestShape):
         # return (user_count, spawn_rate) or None to stop
 ```
 
+## Table of Contents
+- [How it works](#how-it-works)
+- [Pattern 1 — Staged ramp (most common)](#pattern-1--staged-ramp-most-common)
+- [Pattern 2 — Spike test](#pattern-2--spike-test)
+- [Pattern 3 — Double wave (two peak periods)](#pattern-3--double-wave-two-peak-periods)
+- [Key rules for LoadTestShape](#key-rules-for-loadtestshape)
+- [Run command for shaped tests](#run-command-for-shaped-tests)
+
 ---
 
 ## Pattern 1 — Staged ramp (most common)
@@ -108,7 +116,7 @@ class DoubleWaveShape(LoadTestShape):
 
 - **One shape per locustfile** — Locust ignores any second `LoadTestShape` subclass.
 - **spawn_rate during ramp-down** should be high (e.g., 50–100) to reduce users quickly.
-- **Do not set `-u` or `-r` flags** when using a shape — the shape controls everything.
+- **Do not pass `-u` or `-r`** when using a shape: the shape controls everything, and Locust ignores them with a warning. The test ends by itself when `tick()` returns `None`, so `-t` is not needed either.
 - **`get_run_time()`** returns elapsed seconds since test start — use it to advance stages.
 - The shape class must be in the **same locustfile** or imported into it.
 
