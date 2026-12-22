@@ -156,6 +156,34 @@
           "description": "socket.setTimeout() closes the connection after ~30 seconds as a safety net"
         }
       ]
+    },
+    {
+      "id": 6,
+      "name": "typescript-project-native-run",
+      "prompt": "We want to write our k6 load tests in TypeScript for a REST API (GET /api/users with a bearer token from the TOKEN env var). We run k6 v1.x. How should the project be set up and how do we run and type-check it?",
+      "expected_output": "A TypeScript k6 script (src/load.ts) with typed options (import type { Options } from 'k6/options'), BASE_URL and TOKEN read from __ENV, a threshold on http_req_duration and http_req_failed, and a sleep between requests. Explains that k6 v0.57+ runs .ts directly with `k6 run src/load.ts`, that this strips types without checking them, and that `tsc --noEmit` (via an npm script) is used for type checking. esbuild is mentioned only as optional, for npm dependencies, and is version-pinned.",
+      "assertions": [
+        {
+          "name": "runs_ts_natively",
+          "description": "Run command is `k6 run` on the .ts file directly (no mandatory esbuild compile step)"
+        },
+        {
+          "name": "explains_no_type_check",
+          "description": "States that k6 strips types but does not type-check, and adds a separate tsc --noEmit step"
+        },
+        {
+          "name": "bundler_optional_and_pinned",
+          "description": "If esbuild is mentioned, it is optional (npm dependencies) and the version is pinned (for example esbuild@0.28.2), never an unversioned invocation"
+        },
+        {
+          "name": "env_and_thresholds",
+          "description": "Reads BASE_URL and TOKEN from __ENV and defines thresholds on http_req_duration and http_req_failed"
+        },
+        {
+          "name": "no_hardcoded_secret",
+          "description": "The token is not hardcoded in the script or in the run command example"
+        }
+      ]
     }
   ]
 }

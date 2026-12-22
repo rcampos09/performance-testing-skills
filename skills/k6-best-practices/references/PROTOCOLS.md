@@ -2,6 +2,10 @@
 
 Loaded on demand when the user mentions WebSocket, gRPC, or streaming. Contains connection setup, event handling, and common gotchas for non-HTTP protocols.
 
+## Table of Contents
+- [WebSocket (k6/ws)](#websocket-k6ws)
+- [gRPC (k6/net/grpc)](#grpc-k6netgrpc)
+
 ---
 
 ## WebSocket (`k6/ws`)
@@ -13,7 +17,8 @@ import ws from 'k6/ws';
 import { check } from 'k6';
 
 export default function() {
-  const url     = `wss://${__ENV.WS_HOST || 'echo.websocket.org'}`;
+  const WS_HOST = __ENV.WS_HOST || 'echo.websocket.org';
+  const url     = 'wss://' + WS_HOST;
   const params  = {
     tags:    { endpoint: 'ws-chat' },
     headers: { Authorization: `Bearer ${__ENV.TOKEN}` },

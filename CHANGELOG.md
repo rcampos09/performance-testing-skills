@@ -53,6 +53,19 @@ Format: `[version] — date | benchmark results | key findings | what was fixed`
 
 ## k6-best-practices
 
+### [1.5] — 2026-12-22 (standards alignment: Anthropic best practices + SkillSpector)
+
+**Changes:**
+- `SKILL.md` reduced from 496 to ~370 lines. Thresholds/custom metrics moved to `references/THRESHOLDS-AND-METRICS.md`, CLI/run commands and TypeScript running to `references/RUNNING.md`. A table in Step 1 states when to load each reference.
+- Description rewritten: specific k6 triggers, explicit "not for" boundaries (Gatling, Locust, JMeter, strategy, report analysis).
+- Added a workflow checklist with a validate-and-fix loop (`k6 inspect`, then a smoke run).
+- Replaced the five-block reference sections with one complete, runnable skeleton (verified with `k6 inspect`).
+- TypeScript: k6 v0.57+ runs `.ts` natively (types are stripped, not checked), so the default is `k6 run src/load.ts` plus `tsc --noEmit`. esbuild is optional for npm dependencies and pinned (`esbuild@0.28.2`); `@types/k6` updated from `^0.54.0` to `^2.4.1`.
+- **Bug fix:** the old esbuild command produced a bundle with no exports (k6 failed with `no exported functions in script`) and did not resolve `k6/*` imports. Now uses `--format=esm --external:k6 --external:'k6/*'`.
+- Added table of contents to all reference files and a 6th eval (TypeScript project setup).
+
+**SkillSpector (static):** score 71 → 49 (`DO_NOT_INSTALL` → `CAUTION`), coverage 40% → 71%. One `AE1` finding remains: the scanner's bounded parser cannot fully resolve multi-line calls with template-literal URLs (`${BASE_URL}/...`) in `SKILL.md` and `references/DESIGN-PATTERNS.md`, so it reports the reference as partially inspected. This is a scanner limit on idiomatic k6 code, not a risk; the CI gate ignores `AE1` explicitly.
+
 ### [1.4] — 2026-03-15 (iteration 2 — structural improvement confirmed)
 
 **Benchmark (iteration 2 — v1.4 vs v1.3):**
