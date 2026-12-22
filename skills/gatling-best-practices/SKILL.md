@@ -10,11 +10,11 @@ description: >
   locust-best-practices), planning a test strategy (use performance-testing-strategy),
   or interpreting results (use performance-report-analysis).
 license: MIT
-compatibility: "Claude Code, Cursor, Windsurf. Supports all 5 Gatling languages: Java, Kotlin, Scala (JVM — requires Java 11+, Maven or Gradle) and JavaScript, TypeScript (requires Node.js 18+)."
+compatibility: "Claude Code, Cursor, Windsurf. Supports all 5 Gatling languages: Java, Kotlin, Scala (JVM — requires Java 11+, Maven or Gradle) and JavaScript, TypeScript (requires Node.js; verified with Node 24, the Gatling packages declare no minimum)."
 model: sonnet
 metadata:
   author: rcampos
-  version: "1.2"
+  version: "1.2.1"
   tags: [gatling, load-testing, performance, java, kotlin, scala, javascript, typescript]
 ---
 

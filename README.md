@@ -18,13 +18,16 @@ Compatible with **Claude Code**, **Cursor**, and **Windsurf**.
 
 ## Available Skills
 
-| Skill | Triggers on | Languages |
-|---|---|---|
-| [`gatling-best-practices`](skills/gatling-best-practices/SKILL.md) | load testing, performance testing, Gatling, virtual users, ramp-up, JMeter migration, throughput, response time SLAs | Java · Kotlin · Scala · TypeScript · JavaScript |
-| [`performance-testing-strategy`](skills/performance-testing-strategy/SKILL.md) | performance test plan, test strategy, Smoke test, Load test, Stress test, Spike test, Endurance test, Soak test, SLA definition, how many users, where to start with performance testing | Tool-agnostic |
-| [`k6-best-practices`](skills/k6-best-practices/SKILL.md) | k6, Grafana k6, load testing JavaScript, virtual users, VUs, scenarios, executors, thresholds, checks, SharedArray, arrival rate, open model, closed model, ramp-up stages, WebSocket, gRPC | JavaScript · TypeScript |
-| [`locust-best-practices`](skills/locust-best-practices/SKILL.md) | Locust, locustfile, HttpUser, TaskSet, load testing Python, virtual users, spawn rate, wait_time, catch_response, LoadTestShape, ramp-up stages, spike test | Python |
-| [`performance-report-analysis`](skills/performance-report-analysis/SKILL.md) | analyze test results, interpret load test output, p95 high, error rate under load, write performance report, explain results to manager, technical report, business report, stakeholder summary, bottleneck analysis | Tool-agnostic |
+| Skill | Version | Triggers on | Languages |
+|---|---|---|---|
+| [`gatling-best-practices`](skills/gatling-best-practices/SKILL.md) | 1.2.1 | Gatling, simulations, injection profiles, feeders, the Gatling Maven and Gradle plugins, migrating a JMeter or k6 test to Gatling | Java · Kotlin · Scala · TypeScript · JavaScript |
+| [`performance-testing-strategy`](skills/performance-testing-strategy/SKILL.md) | 1.4 | performance test plan, which test types to run (Smoke, Load, Stress, Spike, Soak), how many users, sizing the load, SLA definition, where to start | Tool-agnostic |
+| [`k6-best-practices`](skills/k6-best-practices/SKILL.md) | 1.5 | k6, executors, scenarios, thresholds, checks, SharedArray, arrival rate, open and closed model, WebSocket, gRPC | JavaScript · TypeScript |
+| [`locust-best-practices`](skills/locust-best-practices/SKILL.md) | 1.3 | Locust, locustfile, HttpUser, TaskSet, wait_time, catch_response, LoadTestShape, spawn rate, distributed runs | Python |
+| [`performance-report-analysis`](skills/performance-report-analysis/SKILL.md) | 1.3 | analyze test results, p95 high, error rate under load, bottleneck analysis, technical and business reports, explain results to a manager | Tool-agnostic |
+
+Each skill says in its description what it is **not** for, so the right one is picked when
+several could apply (for example, writing a k6 script versus interpreting its results).
 
 ## How it works
 
@@ -38,20 +41,31 @@ Each skill delivers:
 
 ## Requirements
 
-| Runtime | Version |
-|---|---|
-| Java (JVM languages) | 11+ |
-| Maven | 3.8+ |
-| Gradle | 8.x (Gradle 9 not yet supported by Gatling plugin) |
-| Node.js (JS/TS) | 18+ |
-| k6 | latest (`brew install k6` / `apt install k6` / `choco install k6`) |
-| Python (Locust) | 3.8+ (`pip install locust`) |
+What each tool needs, and the versions the skills' examples were last run with.
+
+| Tool | Requirement | Last verified with |
+|---|---|---|
+| Java (Gatling, JVM languages) | 11 or later (Gatling 3.17 is compiled for Java 11) | Java 21 |
+| Maven | no minimum declared by the Gatling plugin | 3.9.9 |
+| Gradle | Gradle 9 works with the Gatling plugin | 9.3.1 |
+| Node.js (Gatling JS/TS) | no minimum declared by the Gatling packages | 24 |
+| Gatling | 3.17 (scaffold and examples) | 3.17.0 |
+| k6 | 0.57 or later to run TypeScript directly; older versions were not tested | 2.4.0 |
+| Python (Locust) | 3.11 or later (`pip install locust`) | 3.13 with Locust 2.48 |
+
+Windows: `scripts/scaffold.ps1` covers Java, Kotlin and Scala only and was not run on Windows.
+For Gatling JavaScript or TypeScript projects use `scripts/scaffold.sh` (WSL or Git Bash). Locust's
+`--processes` option is not available on Windows outside WSL.
 
 ## Quality & security
 
 Every skill follows the [Skill Authoring Standard](docs/SKILL-AUTHORING-STANDARD.md)
 (based on Anthropic's skill best practices) and is scanned in CI with
 [NVIDIA SkillSpector](https://docs.nvidia.com/skills/scanning-agent-skills).
+
+Code examples and commands are run against real targets before they are published, and the
+numbers in the guidance are checked by calculation or measurement. [`CHANGELOG.md`](CHANGELOG.md)
+records what was found and fixed in each skill.
 
 ## Author
 

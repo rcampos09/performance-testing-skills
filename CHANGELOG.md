@@ -127,6 +127,10 @@ Improved `open()` error distinction, import ordering, TS setup, and modular trig
 
 ## gatling-best-practices
 
+### [1.2.1] — 2026-12-22 (compatibility metadata)
+
+- `compatibility` no longer claims "Node.js 18+": the Gatling JS packages declare no minimum Node version, and only Node 24 was run. "Java 11+" is confirmed: the Gatling 3.17.0 classes are compiled for Java 11 (class-file major version 55); runs used Java 21.
+
 ### [1.2] — 2026-12-22 (standards alignment + scaffold fixes verified by running them)
 
 **Scaffold fixes.** Every generated project was built and run against a local HTTP server (Gatling 3.17.0, Java 21, Gradle 9.3, Node 24). Running the generated output exposed the failures below (Java + Maven and Scala + Maven needed no template fix):
