@@ -164,6 +164,82 @@
           "description": "No load testing tool DSL, class names, or code snippets in the strategy"
         }
       ]
+    },
+    {
+      "id": 6,
+      "name": "size-load-from-daily-volume",
+      "prompt": "Our API receives about 10 million requests per day and roughly 10% of them arrive in the busiest hour. Average response time is 250 ms and our users pause about 4 seconds between requests. How many concurrent users should we test with?",
+      "expected_output": "Converts the daily volume to a peak rate (10,000,000 x 0.10 / 3600 = about 278 RPS), then to concurrent users with Little's Law using response time plus think time (278 x (0.25 + 4) = about 1,180 users). States the assumptions, and suggests a headroom buffer (for example x1.2) for the load test.",
+      "assertions": [
+        {
+          "name": "computes_peak_rps",
+          "description": "Computes the peak rate as about 278 RPS from the daily volume and peak-hour share"
+        },
+        {
+          "name": "converts_to_users_with_littles_law",
+          "description": "Converts RPS to concurrent users by multiplying by response time plus think time (about 1,180 users), not by think time alone"
+        },
+        {
+          "name": "states_assumptions",
+          "description": "States the assumptions used (peak-hour share, response time, think time) so the user can correct them"
+        },
+        {
+          "name": "adds_headroom",
+          "description": "Mentions a headroom or safety buffer on top of the computed load"
+        },
+        {
+          "name": "no_tool_specific_syntax",
+          "description": "No load testing tool DSL, class names, or code snippets in the answer"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "throughput-estimate-includes-response-time",
+      "prompt": "We plan a load test with 100 virtual users. Each iteration makes 5 requests with a 2 second pause after each one, and the average response time is about 0.5 seconds. What request rate should we expect to generate, and will it reach our 50 RPS target?",
+      "expected_output": "Iteration time = 5 x (2 + 0.5) = 12.5 s, so throughput = 100 x 5 / 12.5 = 40 RPS. Explains that leaving the response time out would suggest 50 RPS, that 40 RPS is below the 50 RPS target, and proposes increasing users (about 125) or reducing think time, noting that throughput will fall further if the system slows down.",
+      "assertions": [
+        {
+          "name": "correct_rate",
+          "description": "Calculates about 40 RPS, including the response time in each step"
+        },
+        {
+          "name": "flags_target_miss",
+          "description": "States that 40 RPS is below the 50 RPS target"
+        },
+        {
+          "name": "proposes_adjustment",
+          "description": "Proposes more users (about 125) or less think time to reach the target"
+        },
+        {
+          "name": "warns_about_slowdown",
+          "description": "Notes that in a closed model the rate drops further when response times grow"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "breaking-point-in-autoscaling-environment",
+      "prompt": "We want to find the maximum load our service can take before it breaks. It runs on Kubernetes with a horizontal autoscaler that adds pods when CPU passes 60%. We plan to ramp users until it fails. Anything we should consider in the strategy?",
+      "expected_output": "Recommends Smoke and Load before the stress test, and warns that with the autoscaler on, the test measures the scaling policy as much as raw capacity and a breaking point may not appear. Gives the choice: disable or pin autoscaling to get a capacity number, or keep it and state that the result includes scaling. Defines a stopping rule and recovery check.",
+      "assertions": [
+        {
+          "name": "sequence_smoke_load_first",
+          "description": "Recommends Smoke and Load tests before the stress test"
+        },
+        {
+          "name": "autoscaling_confound",
+          "description": "Explains that autoscaling changes what the test measures and may hide or delay the breaking point"
+        },
+        {
+          "name": "gives_the_choice",
+          "description": "Offers the choice of disabling or pinning autoscaling for a capacity number, or keeping it and documenting that the result includes scaling"
+        },
+        {
+          "name": "defines_stop_and_recovery",
+          "description": "Defines when to stop (failure or throughput plateau) and checks recovery after reducing load"
+        }
+      ]
     }
   ]
 }

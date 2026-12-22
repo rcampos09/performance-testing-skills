@@ -2,19 +2,19 @@
 name: performance-testing-strategy
 description: >
   Guides QA engineers and performance testers in designing a complete performance
-  testing strategy by asking the right questions and applying best practices.
-  Use this skill whenever the user asks how to plan performance tests, which test
-  types to run (Smoke, Load, Stress, Spike, Endurance/Soak), how to define SLAs,
-  what metrics to collect, how to size their test, or how to sequence test execution.
-  Trigger on phrases like "performance test plan", "load test strategy", "how many
-  users should I use", "what kind of performance test do I need", "where do I start
-  with performance testing", or "help me design my perf tests".
+  testing strategy: which test types to run (Smoke, Load, Stress, Spike,
+  Endurance/Soak), how to size the load, define SLAs, choose metrics, and sequence
+  execution. Use when the user asks how to plan performance tests, what kind of
+  performance test they need, how many users or how much load to use, how to set
+  response-time targets, or where to start with performance testing. Not for writing
+  test scripts (use k6-best-practices, gatling-best-practices or locust-best-practices)
+  or for interpreting results (use performance-report-analysis).
 license: MIT
 compatibility: "Claude Code, Cursor, Windsurf"
 model: sonnet
 metadata:
   author: rcampos
-  version: "1.3"
+  version: "1.4"
   tags: [performance-testing, load-testing, strategy, smoke-test, load-test, stress-test, sla]
 ---
 
@@ -23,6 +23,21 @@ metadata:
 Guides QA engineers through designing a **complete, structured performance testing strategy** by gathering context through targeted questions and applying industry best practices.
 
 **Important:** Always gather context first (Step 1) before producing any output. Do not skip to recommendations without understanding the system and its constraints.
+
+## Workflow
+
+Copy this checklist and tick it off:
+
+```
+- [ ] 1. Gather context (Step 1), asking in groups and waiting for the answers
+- [ ] 2. Select only the test types the goals and risks justify (Step 2)
+- [ ] 3. Size the load from the stated traffic and define each test (Step 3)
+- [ ] 4. Define the metrics (Step 4) and the prerequisites (Step 5)
+- [ ] 5. Verify the draft: every test has a numeric load, duration and success criteria;
+        each recommended test is justified by the context; assumptions are stated;
+        no tool, runtime or code syntax appears
+- [ ] 6. If a check fails, fix the draft and verify again. Deliver only when all pass.
+```
 
 ## Output Format
 
@@ -116,19 +131,22 @@ When to skip:  Never — always run smoke first
 Goal:          Measure behavior under expected production load
 Users:         Peak load × 1.0 (baseline) and peak load × 1.2 (safety buffer)
 Duration:      30–60 minutes of steady state (after ramp-up)
-Ramp-up:       10–20% of total duration (e.g., 10 min ramp for a 60 min test)
+Ramp-up:       5–15% of total duration, with a steady state at least 5× the ramp
+               (e.g., 5 min ramp, 30 min steady state, 5 min ramp-down)
 Success:       Error rate < 0.1%, p95 within SLA, p99 within 2× SLA
 When to skip:  Only if a load test was run recently with no system changes
 ```
 
 ### Stress Test
 ```
-Goal:          Find the maximum load before degradation or failure
+Goal:          Find the maximum load before degradation or failure (also called a capacity or breakpoint test)
 Users:         Start at peak load; increase by 20–25% each step until breaking point
 Duration:      Until failure or throughput plateaus — typically 30–90 minutes
 Ramp-up:       Staircase: add load increments every 5–10 minutes
 Success:       Identify the breaking point; confirm graceful degradation and recovery
 When to skip:  When the only goal is SLA validation (not capacity exploration)
+Caution:       If the environment auto-scales, the result measures the scaling policy as much as
+               raw capacity. Disable auto-scaling to get a capacity number, or state that it is included.
 ```
 
 ### Spike Test
@@ -144,18 +162,29 @@ When to skip:  When traffic is inherently steady with no burst patterns
 ### Endurance / Soak Test
 ```
 Goal:          Detect issues that only appear over time: memory leaks, connection exhaustion, resource drift
-Users:         70–80% of peak load (sustainable, not maximum)
-Duration:      2 hours minimum; 8–24 hours for critical or long-running systems
+Users:         Average production load up to 70–80% of peak (sustainable, not maximum)
+Duration:      2 hours minimum; typically 3–8 hours; 24 hours or more for critical or long-running systems
 Ramp-up:       Standard ramp (10–15 min)
 Success:       Response times and error rates at the end are within 10% of values at the start of steady state
 When to skip:  Short-term regression only — note the risk and schedule a soak test later
 ```
 
+### Sizing the load
+
+Derive the target from the user's own numbers and state every assumption. If the user already gave a concurrent-user figure or an RPS target, use it as stated and do not re-derive it.
+
+```
+Peak RPS         = transactions per day × share of traffic in the peak hour ÷ 3600
+Concurrent users = peak RPS × (average response time + average think time, in seconds)
+```
+
+Take the peak-hour share from analytics; if it is unknown, ask or state the assumption. The second line is Little's Law. Ignoring response time overestimates throughput: 20 users with 1 s of think time and 0.5 s responses produce about 13 RPS, not 20 (measured: 13.7). Worked examples are in [references/METRICS-AND-SLAS.md](references/METRICS-AND-SLAS.md).
+
 ---
 
 ## Step 4 — Define Metrics
 
-**Load [references/METRICS-AND-SLAS.md](references/METRICS-AND-SLAS.md) when the user asks about which metrics to collect, how to set SLA thresholds, or what to monitor on the infrastructure side.**
+**Load [references/METRICS-AND-SLAS.md](references/METRICS-AND-SLAS.md) when the user asks about which metrics to collect, how to set SLA thresholds, how to size users or RPS, or what to monitor on the infrastructure side.**
 
 ### Minimum metrics for every test
 
@@ -205,13 +234,13 @@ Even read-only load tests can cause production incidents (DB CPU spikes, cache e
 Testing only a single endpoint (e.g., a health check) tells you nothing about real user behavior. Model the top 2–3 user journeys from analytics or business requirements.
 
 ### 4. Ignoring think time between requests
-Zero think time between requests generates 10–100× more load than real users produce. Every scenario must include realistic pauses that reflect actual user behavior.
+Zero think time multiplies the load by about (response time + think time) ÷ response time: with 200 ms responses and 2 s of think time, that is 11× more load than real users produce. Every scenario must include realistic pauses that reflect actual user behavior.
 
 ### 5. No infrastructure monitoring
 Knowing response times without knowing CPU/memory/DB state means you cannot diagnose *why* the system degraded. Always run infrastructure monitoring in parallel with the load test.
 
 ### 6. Short endurance tests
-A 5-minute soak test finds nothing. Memory leaks and connection exhaustion typically appear after 30–120 minutes of sustained load. Minimum viable soak: 2 hours.
+Leaks and exhaustion build up slowly, so a run of a few minutes cannot show them. Minimum viable soak: 2 hours; typical runs last 3–8 hours or more.
 
 ### 7. Treating test results as absolute truth
 Results are only valid for the environment, data volume, and configuration tested. Always document these conditions alongside the results — a test in staging with 10% of production data is not a production capacity test.
@@ -223,5 +252,7 @@ Concurrent users and arrival rate (RPS) are not interchangeable. Understand whet
 
 ## References
 
-- [Test Types — Detailed Parameters and Decision Criteria](references/TEST-TYPES.md)
-- [Metrics, SLAs, and Monitoring Guide](references/METRICS-AND-SLAS.md)
+| Reference | Load when the user asks about |
+|---|---|
+| [references/TEST-TYPES.md](references/TEST-TYPES.md) | Detailed definitions, parameters, decision criteria, open vs. closed workload models |
+| [references/METRICS-AND-SLAS.md](references/METRICS-AND-SLAS.md) | Which metrics to collect, SLA thresholds, throughput and user sizing with worked examples, infrastructure monitoring |
