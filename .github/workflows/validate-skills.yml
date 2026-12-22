@@ -5,15 +5,14 @@ on:
     branches: [main]
     paths:
       - "skills/**"
+      - "scripts/**"
       - ".github/workflows/validate-skills.yml"
   pull_request:
     branches: [main]
     paths:
       - "skills/**"
+      - "scripts/**"
       - ".github/workflows/validate-skills.yml"
-
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
   validate:
@@ -21,10 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -34,18 +33,40 @@ jobs:
       - name: Run skill validator
         run: python scripts/validate_skills.py
 
-  security-scan:
-    name: SkillSpector Security Scan (static)
+  list-skills:
+    name: List skills
     runs-on: ubuntu-latest
+    outputs:
+      skills: ${{ steps.list.outputs.skills }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build the skill list from skills/*/
+        id: list
+        run: |
+          skills=$(ls -d skills/*/ | xargs -n1 basename | jq -R . | jq -cs .)
+          echo "skills=${skills}" >> "$GITHUB_OUTPUT"
+
+  # One job per skill: Code Scanning accepts a single SARIF run per category, so
+  # each skill is uploaded with its own category (skillspector-<skill>).
+  security-scan:
+    name: SkillSpector (static) - ${{ matrix.skill }}
+    needs: list-skills
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        skill: ${{ fromJSON(needs.list-skills.outputs.skills) }}
     permissions:
       contents: read
       security-events: write # required to upload SARIF to Code Scanning
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           # SkillSpector ships prebuilt YARA wheels for Python 3.12/3.13 only
           python-version: "3.13"
@@ -53,39 +74,36 @@ jobs:
       - name: Install SkillSpector
         run: python -m pip install --upgrade skillspector
 
-      - name: Scan each skill (static only, no model credentials needed)
+      - name: Scan the skill (static only, no model credentials needed)
         run: |
           mkdir -p sarif
-          failed=0
-          for dir in skills/*/; do
-            name=$(basename "$dir")
-            rc=0
-            skillspector scan "$dir" --no-llm \
-              --format sarif --output "sarif/${name}.sarif" || rc=$?
-            # exit 1 = risk score/CRITICAL (judged by check_sarif.py below, which
-            # can ignore coverage-only rules); exit 2 = the scan itself failed.
-            if [ "$rc" -gt 1 ]; then
-              echo "::error::skillspector scan failed for ${name} (exit ${rc})"
-              failed=1
-            fi
-          done
-          exit $failed
+          rc=0
+          skillspector scan "skills/${{ matrix.skill }}/" --no-llm \
+            --format sarif --output "sarif/${{ matrix.skill }}.sarif" || rc=$?
+          # exit 1 = risk score/CRITICAL (judged by check_sarif.py below, which
+          # can ignore coverage-only rules); exit 2 = the scan itself failed.
+          if [ "$rc" -gt 1 ]; then
+            echo "::error::skillspector scan failed for ${{ matrix.skill }} (exit ${rc})"
+            exit 1
+          fi
 
-      - name: Keep SARIF reports as a downloadable artifact
+      - name: Keep the SARIF report as a downloadable artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: skillspector-sarif
+          name: skillspector-sarif-${{ matrix.skill }}
           path: sarif/
 
       # SkillSpector exits non-zero only on CRITICAL, so also fail on HIGH.
       # AE1 means "referenced file not fully parsed" (coverage gap, not a risk).
       - name: Fail on HIGH findings
-        if: always()
         run: python scripts/check_sarif.py sarif --ignore-rule AE1
 
+      # Skipped only for pull requests from forks, which have no security-events
+      # write access. Same-repo PRs upload too, so this step is tested before merge.
       - name: Upload SARIF to Code Scanning
-        if: always() && github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@v3
+        if: always() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork)
+        uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: sarif
+          sarif_file: sarif/${{ matrix.skill }}.sarif
+          category: skillspector-${{ matrix.skill }}
