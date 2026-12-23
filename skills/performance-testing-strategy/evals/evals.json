@@ -16,12 +16,12 @@
           "description": "Spike test is recommended because of the 3× traffic burst scenario"
         },
         {
-          "name": "sizes_load_at_200_users",
-          "description": "Load test is sized at 200 concurrent users (stated normal traffic)"
+          "name": "sizes_load_at_expected_peak",
+          "description": "Load test is sized at the expected Black Friday peak (600 concurrent users, 3x the stated 200), optionally with a 200-user run as a baseline"
         },
         {
-          "name": "sizes_spike_at_3x",
-          "description": "Spike test reaches 600 users (3× the 200 user baseline)"
+          "name": "spike_goes_beyond_expected_peak",
+          "description": "Spike test jumps to or above the expected peak (600 users or more), not to the normal 200"
         },
         {
           "name": "defines_checkout_sla",

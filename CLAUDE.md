@@ -146,15 +146,19 @@ Create a workspace at ~/skill-creator-workspace/<skill-name>-iteration-1
 
 **After reviewing results**, fix the specific assertion gap in SKILL.md, bump the `version` in frontmatter, commit, and re-run to confirm the fix.
 
-**Baseline benchmarks (single run per eval, so differences under ~20pp are noise; only gatling has been re-measured on the current version, the others are older measurements):**
+**Baseline benchmarks (single run per eval, graded blind with skill-creator's grader agent, so differences under ~20pp are noise):**
 
-| Skill | With skill | Without skill | Delta |
-|---|---|---|---|
-| `gatling-best-practices` v1.2.2 (7 evals, blind grader agents) | 97.2% | 83.3% | +13.9pp |
-| `k6-best-practices` v1.3 (older) | 95% | 79% | +16pp |
-| `gatling-best-practices` v1.1 (older) | 95.8% | 59.8% | +36pp |
+| Skill | Evals | With skill | Without skill | Delta |
+|---|---|---|---|---|
+| `performance-testing-strategy` v1.4 | 8 | 95.5% | 75.0% | +20.5pp |
+| `gatling-best-practices` v1.2.2 | 7 | 97.2% | 83.3% | +13.9pp |
+| `k6-best-practices` v1.5 | 6 | 97.1% | 85.3% | +11.8pp |
+| `performance-report-analysis` v1.4 (*) | 14 | 97.0% | 86.4% | +10.6pp |
+| `locust-best-practices` v1.3 | 13 | 91.5% | 83.1% | +8.4pp |
 
-The older rows used an earlier model and stricter, less direct assertions, so they are not comparable with the newest row. Use the `grader` agent from skill-creator and grade blind; grading your own outputs biases the result.
+(*) v1.3 scored 83.3% against 86.4%, below the model alone, because it asked questions before analyzing; v1.4 fixed that and only evals 1, 5, 7 and 11 were re-run.
+
+Results before this table (k6 1.3: +16pp, Gatling 1.1: +36pp) used an earlier model and less direct assertions, so they are not comparable. Grade blind with the `grader` agent; grading your own outputs biases the result.
 
 ## Installing Skills
 
