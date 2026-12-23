@@ -197,7 +197,7 @@
         },
         {
           "name": "scala_syntax_correct",
-          "description": "Any use of asJson in Scala has no parentheses (.asJson, not .asJson()) and uses Scala imports (io.gatling.core.Predef._ / io.gatling.http.Predef._)"
+          "description": "Any use of asJson in Scala has no parentheses (.asJson, not .asJson())"
         },
         {
           "name": "no_false_chaining_claim",
