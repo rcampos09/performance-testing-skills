@@ -20,7 +20,7 @@ Compatible with **Claude Code**, **Cursor**, and **Windsurf**.
 
 | Skill | Version | Triggers on | Languages |
 |---|---|---|---|
-| [`gatling-best-practices`](skills/gatling-best-practices/SKILL.md) | 1.2.1 | Gatling, simulations, injection profiles, feeders, the Gatling Maven and Gradle plugins, migrating a JMeter or k6 test to Gatling | Java · Kotlin · Scala · TypeScript · JavaScript |
+| [`gatling-best-practices`](skills/gatling-best-practices/SKILL.md) | 1.2.2 | Gatling, simulations, injection profiles, feeders, the Gatling Maven and Gradle plugins, migrating a JMeter or k6 test to Gatling | Java · Kotlin · Scala · TypeScript · JavaScript |
 | [`performance-testing-strategy`](skills/performance-testing-strategy/SKILL.md) | 1.4 | performance test plan, which test types to run (Smoke, Load, Stress, Spike, Soak), how many users, sizing the load, SLA definition, where to start | Tool-agnostic |
 | [`k6-best-practices`](skills/k6-best-practices/SKILL.md) | 1.5 | k6, executors, scenarios, thresholds, checks, SharedArray, arrival rate, open and closed model, WebSocket, gRPC | JavaScript · TypeScript |
 | [`locust-best-practices`](skills/locust-best-practices/SKILL.md) | 1.3 | Locust, locustfile, HttpUser, TaskSet, wait_time, catch_response, LoadTestShape, spawn rate, distributed runs | Python |

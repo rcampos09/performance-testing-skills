@@ -178,7 +178,7 @@ The CLI discovers skills automatically from the `skills/<name>/SKILL.md` path co
 
 | Skill | Version | File | Description |
 |---|---|---|---|
-| `gatling-best-practices` | 1.2.1 | `skills/gatling-best-practices/SKILL.md` | Guides building production-ready Gatling load test scenarios (Java, Kotlin, Scala, JS, TS) |
+| `gatling-best-practices` | 1.2.2 | `skills/gatling-best-practices/SKILL.md` | Guides building production-ready Gatling load test scenarios (Java, Kotlin, Scala, JS, TS) |
 | `performance-testing-strategy` | 1.4 | `skills/performance-testing-strategy/SKILL.md` | Guides QA engineers in designing a complete performance testing strategy (Smoke, Load, Stress, Spike, Endurance) |
 | `k6-best-practices` | 1.5 | `skills/k6-best-practices/SKILL.md` | Guides developers and testers in writing production-ready k6 load test scripts (JavaScript, TypeScript) |
 | `locust-best-practices` | 1.3 | `skills/locust-best-practices/SKILL.md` | Guides developers and testers in writing production-ready Locust load test scripts (Python) |
