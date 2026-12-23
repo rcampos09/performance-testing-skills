@@ -16,8 +16,8 @@
           "description": "Scenario includes at least one pause() call"
         },
         {
-          "name": "extracts_token_with_saveAs",
-          "description": "Login response uses .check(jsonPath(...).saveAs(...)) to extract a token or session ID"
+          "name": "checks_login_response_body",
+          "description": "Login response is checked beyond the status code: .check(jsonPath(...).exists()) or .saveAs(...) on the token or session ID, so a 200 with an empty body does not count as success"
         },
         {
           "name": "uses_ramp_not_atOnce",
@@ -67,7 +67,7 @@
       "assertions": [
         {
           "name": "correct_injection_ramp_then_hold",
-          "description": "Injection uses rampUsers(200).during(120) followed by a constant phase of 5 minutes — matching the JMeter setup"
+          "description": "Injection reproduces the JMeter thread group: 200 users reached over 120 seconds (rampUsers(200).during(120) or rampConcurrentUsers(0).to(200).during(120)), then held for 300 seconds (constantUsersPerSec or constantConcurrentUsers), with an explanation of the open or closed choice"
         },
         {
           "name": "csv_feeder_for_search",
@@ -86,8 +86,12 @@
           "description": "Assertions include details('checkout' or similar).responseTime().percentile(95).lt(2000)"
         },
         {
-          "name": "typescript_syntax",
-          "description": "Output is valid TypeScript using @gatling.io/sdk imports, not Java syntax"
+          "name": "typescript_imports_resolve",
+          "description": "Valid TypeScript for Gatling JS: imports come from @gatling.io/core and @gatling.io/http (status is exported by @gatling.io/http, not core), no Java syntax, and every symbol used is imported"
+        },
+        {
+          "name": "project_is_discoverable",
+          "description": "The simulation file is named *.gatling.ts and sits directly in src/, and a tsconfig.json is provided (or the answer says one is required)"
         }
       ],
       "files": []
@@ -108,7 +112,7 @@
         },
         {
           "name": "token_extraction",
-          "description": "Login response uses .check(jsonPath(\"$.token\").saveAs(\"token\")) to extract the auth token"
+          "description": "Login response extracts the token into the session with saveAs, using jsonPath(\"$.token\") or an equivalent extractor such as jmesPath(\"token\")"
         },
         {
           "name": "bearer_injection",
@@ -153,7 +157,7 @@
         },
         {
           "name": "explains_process_env",
-          "description": "Explains that process.env is not available in the Gatling JavaScript runtime"
+          "description": "States explicitly that process.env is not available (not defined) in the Gatling JavaScript runtime, not only that getEnvironmentVariable should be preferred"
         }
       ]
     },
@@ -178,6 +182,26 @@
         {
           "name": "correct_run_command",
           "description": "Uses `gradle gatlingRun --simulation perf.ApiSimulation` and not a gatlingRun-<class> task"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "scala-json-content-type",
+      "prompt": "My Gatling Scala simulation posts a JSON body and the server answers 415 Unsupported Media Type. The request is http(\"Create user\").post(\"/api/users\").body(StringBody(\"\"\"{\"name\":\"#{name}\"}\"\"\")). How do I send it as JSON?",
+      "expected_output": "Sets Content-Type to application/json, per request with .asJson (no parentheses in Scala) or an explicit header, or on the protocol, and does not claim that asJson cannot be chained after body in Scala.",
+      "assertions": [
+        {
+          "name": "sets_json_content_type",
+          "description": "Fix sets Content-Type application/json: .asJson (no parentheses) or .header(\"Content-Type\", \"application/json\") on the request, or contentTypeHeader on the protocol"
+        },
+        {
+          "name": "scala_syntax_correct",
+          "description": "Any use of asJson in Scala has no parentheses (.asJson, not .asJson()) and uses Scala imports (io.gatling.core.Predef._ / io.gatling.http.Predef._)"
+        },
+        {
+          "name": "no_false_chaining_claim",
+          "description": "Does not claim that asJson cannot be chained after .body() in Scala"
         }
       ]
     }

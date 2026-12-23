@@ -14,7 +14,7 @@ compatibility: "Claude Code, Cursor, Windsurf. Supports all 5 Gatling languages:
 model: sonnet
 metadata:
   author: rcampos
-  version: "1.2.1"
+  version: "1.2.2"
   tags: [gatling, load-testing, performance, java, kotlin, scala, javascript, typescript]
 ---
 
@@ -236,7 +236,7 @@ Forgetting `Content-Type` on POST/PUT requests causes the server to reject with
 // Wrong — server returns 415
 .post("/api/users").body(StringBody("""{"name":"#{name}"}"""))
 
-// Correct — use .asJson() shorthand (Java / Kotlin only)
+// Correct — use the .asJson() shorthand (Java / Kotlin / JS / TS; Scala: see the note below)
 .post("/api/users").body(StringBody("""{"name":"#{name}"}""")).asJson()
 
 // Equivalent explicit form
@@ -245,19 +245,19 @@ Forgetting `Content-Type` on POST/PUT requests causes the server to reject with
     .body(StringBody("""{"name":"#{name}"}"""))
 ```
 
-**Scala note:** `.asJson()` does **not** chain after `.body()` in Scala — it causes a compile error. Set `Content-Type` on the protocol instead:
+**Scala note:** in Scala `asJson` takes no parentheses. `.body(...).asJson` compiles and chains normally; `.asJson()` fails with `not enough arguments for method apply` (checked with Gatling 3.17.0 on Scala 2.13). Setting the header on the protocol also works, but it applies to every request:
 
 ```scala
-// Scala — set contentTypeHeader on the protocol, not per-request
-val httpProtocol = http
-  .baseUrl(sys.props.getOrElse("baseUrl", "https://api.example.com"))
-  .acceptHeader("application/json")
-  .contentTypeHeader("application/json")  // applies to all requests
-
-// Then just use .body() without .asJson():
+// Per request
 http("POST Login").post("/api/auth/login")
   .body(StringBody("""{"email":"#{email}","password":"#{password}"}"""))
+  .asJson
   .check(status.is(200))
+
+// Or once for all requests, on the protocol
+val httpProtocol = http
+  .baseUrl(sys.props.getOrElse("baseUrl", "https://api.example.com"))
+  .contentTypeHeader("application/json")
 ```
 
 ---

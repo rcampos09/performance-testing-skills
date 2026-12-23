@@ -127,6 +127,14 @@ Improved `open()` error distinction, import ordering, TS setup, and modular trig
 
 ## gatling-best-practices
 
+### [1.2.2] — 2026-12-22 (Scala `asJson` fix + benchmark pilot)
+
+**Benchmark pilot (v1.2.1, 6 evals, 1 run each, Sonnet 5.5 executors, graded blind by skill-creator's grader agent):** with skill 31/32 (96.9%), without skill 27/32 (84.4%), +12.5pp. With one run per eval this is below the ~20pp noise threshold, so it shows the skill does not hurt, not that it helps by a measured margin. No assertion passed without the skill and failed with it. Without the skill the model already satisfied most assertions (Kotlin/Gradle, env variables and the Gradle plugin error scored the same); the differences were in what the assertions did not measure: a wrong import (`status` from the core package) and a file name Gatling would not discover in the TypeScript migration, a `pause()` missing from the fixed scenario, older Gatling and plugin versions.
+
+- **Fixed a wrong claim in the skill found by the benchmark graders and confirmed by compiling:** `SKILL.md` said `.asJson()` does not chain after `.body()` in Scala. It does chain; the compile error comes from the parentheses. In Scala `asJson` takes none: `.body(...).asJson` compiles, `.asJson()` fails with `not enough arguments for method apply` (Gatling 3.17.0, Scala 2.13).
+- Checked and left unchanged: `-DbaseUrl` / `-Dusers` on `gradle gatlingRun` do reach the Gatling JVM with plugin 3.17.0 (a probe printed both values), so no `systemProperties` block is needed.
+- Evals: `extracts_token_with_saveAs` (eval 1) could not pass on a login-only test and now checks the response body; `typescript_syntax` (eval 3) named the non-existent `@gatling.io/sdk` package and is now `typescript_imports_resolve`; the eval 3 injection assertion accepts the open or closed equivalent of the JMeter thread group; the eval 4 token assertion accepts `jmesPath`; the eval 5 assertion requires stating that `process.env` is unavailable. Added `project_is_discoverable` (eval 3: `*.gatling.ts` in `src/` plus `tsconfig.json`) and eval 7 (Scala JSON content type).
+
 ### [1.2.1] — 2026-12-22 (compatibility metadata)
 
 - `compatibility` no longer claims "Node.js 18+": the Gatling JS packages declare no minimum Node version, and only Node 24 was run. "Java 11+" is confirmed: the Gatling 3.17.0 classes are compiled for Java 11 (class-file major version 55); runs used Java 21.
