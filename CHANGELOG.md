@@ -12,6 +12,8 @@ Format: `[version] — date | benchmark results | key findings | what was fixed`
 
 ### [1.3] — 2026-12-22 (standards alignment + guidance verified by running it)
 
+**Benchmark of v1.3 (13 evals, 1 run each, blind grader agents):** with skill 54/59 (91.5%), without skill 49/59 (83.1%), +8.4pp. The skill scored higher in 5 evals, equal in 8 and lower in none; the largest gap was CSV parameterization (4/4 against 2/4).
+
 Every example and claim was run against Locust 2.48.0 with local HTTP, WebSocket and gRPC servers. What failed or was wrong:
 - **gRPC interceptor reported failed calls as successes** (stats showed 0% failures while the log filled with `_InactiveRpcError`): `method(...)` returns a future and the error only surfaces when the result is requested, outside the `try/except`. It now waits with `call.exception()`; the task catches `grpc.RpcError`. The example also installed a `grpc-gevent` package that does not exist on PyPI and imported `grpc_gevent`; gevent support is `grpc.experimental.gevent` in `grpcio`, and the `grpc-interceptor` install was missing.
 - **WebSocket client raised `UnboundLocalError`** on any failed send or receive (`result` was only defined inside the `try`).
@@ -72,6 +74,8 @@ Every example and claim was run against Locust 2.48.0 with local HTTP, WebSocket
 ## k6-best-practices
 
 ### [1.5] — 2026-12-22 (standards alignment: Anthropic best practices + SkillSpector)
+
+**Benchmark of v1.5 (6 evals, 1 run each, blind grader agents):** with skill 33/34 (97.1%), without skill 29/34 (85.3%), +11.8pp. The model alone missed `sleep()` between requests, the three check/threshold mechanisms, the `preAllocatedVUs` formula and the fact that `open()` only works in the init context. Eval 6 `bundler_optional_and_pinned` failed in both configurations because no answer gave an unversioned command and none gave a pinned one; the assertion was over-specific and now only requires a pinned version when an esbuild command is given.
 
 **Changes:**
 - `SKILL.md` reduced from 496 to ~370 lines. Thresholds/custom metrics moved to `references/THRESHOLDS-AND-METRICS.md`, CLI/run commands and TypeScript running to `references/RUNNING.md`. A table in Step 1 states when to load each reference.
@@ -186,6 +190,8 @@ Improved `open()` error distinction, import ordering, TS setup, and modular trig
 ## performance-testing-strategy
 
 ### [1.4] — 2026-12-22 (standards alignment + formulas checked by measurement)
+
+**Benchmark of v1.4 (8 evals, 1 run each, blind grader agents):** with skill 42/44 (95.5%), without skill 33/44 (75.0%), +20.5pp, the only skill above the single-run noise threshold. Without the skill the model skipped the smoke test before endurance or regression tests and put tool-specific code (a k6 script) into the strategy. Eval 1 `sizes_load_at_200_users` and `sizes_spike_at_3x` failed in both configurations because they were wrong: the expected traffic is 3x the normal 200, so the load test is sized at 600 and the spike goes above it, which is what both answers did. Rewritten as `sizes_load_at_expected_peak` and `spike_goes_beyond_expected_peak`; not re-graded.
 
 Test-type parameters were compared with the Grafana k6 test-type documentation, and the throughput formulas were checked with a closed-model test against a 500 ms endpoint.
 - **Throughput formula was wrong:** it ignored response time. For 100 users, 5 requests per iteration, 2 s think time and 0.5 s responses it gave 50 RPS; the correct figure is 40 RPS (`users × requests ÷ Σ(response + think)`). Measured: 20 users, 1 s think time, 0.5 s responses produced 13.7 RPS (Little's Law: 13.3; the old formula: 20). With no think time: 38.9 measured, 40 predicted.

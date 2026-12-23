@@ -173,7 +173,7 @@
         },
         {
           "name": "bundler_optional_and_pinned",
-          "description": "If esbuild is mentioned, it is optional (npm dependencies) and the version is pinned (for example esbuild@0.28.2), never an unversioned invocation"
+          "description": "If esbuild or another bundler is mentioned, it is presented as optional (needed only to import npm packages), and any esbuild command given pins the version (for example esbuild@0.28.2), never an unversioned invocation"
         },
         {
           "name": "env_and_thresholds",
