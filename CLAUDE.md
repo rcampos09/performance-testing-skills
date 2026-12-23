@@ -185,7 +185,7 @@ The CLI discovers skills automatically from the `skills/<name>/SKILL.md` path co
 | `performance-testing-strategy` | 1.4 | `skills/performance-testing-strategy/SKILL.md` | Guides QA engineers in designing a complete performance testing strategy (Smoke, Load, Stress, Spike, Endurance) |
 | `k6-best-practices` | 1.5 | `skills/k6-best-practices/SKILL.md` | Guides developers and testers in writing production-ready k6 load test scripts (JavaScript, TypeScript) |
 | `locust-best-practices` | 1.3 | `skills/locust-best-practices/SKILL.md` | Guides developers and testers in writing production-ready Locust load test scripts (Python) |
-| `performance-report-analysis` | 1.3 | `skills/performance-report-analysis/SKILL.md` | Interprets load test results, identifies bottlenecks, and produces technical and business reports |
+| `performance-report-analysis` | 1.4 | `skills/performance-report-analysis/SKILL.md` | Interprets load test results, identifies bottlenecks, and produces technical and business reports |
 
 Keep the version here in step with `metadata.version` in each `SKILL.md` and with `CHANGELOG.md`.
 

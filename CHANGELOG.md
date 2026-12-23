@@ -249,6 +249,14 @@ Added test type tags to metadata.
 
 ## performance-report-analysis
 
+
+### [1.4] — 2026-12-22 (analyze first, ask later)
+
+**Benchmark of v1.3 (14 evals, 1 run each, blind grader agents):** with skill 55/66 (83.3%), without skill 57/66 (86.4%), the only skill of the five that scored below the model alone. Cause: Step 1 said "Do not jump straight to analysis", "ask these first, even if the user has already pasted raw output" and "wait for answers", so a one-shot question with complete pasted data got only questions back (eval 5, a full stress-test table: 0/5; eval 1: 2/5).
+
+- Step 1 is now "Read the Results and State Assumptions": analyze what was pasted, infer tool, test type, completion and (default) audience from the data, apply the default SLAs and say so, and ask at most three questions after the analysis. Questions come first only when there are no numbers at all or only averages without percentiles.
+- Re-measured the four evals that lost points (1, 5, 7, 11) with v1.4: 19/20 with skill (was 10/20) against 18/20 without. Counting the other ten evals from the v1.3 run, the skill now scores 64/66 (97.0%) against 57/66 (86.4%), +10.6pp. Below the ~20pp single-run noise threshold, but no eval now scores lower with the skill. Remaining miss in eval 5: neither answer states that latency rises before errors appear.
+
 ### [1.3] — 2026-12-22 (standards alignment: Anthropic best practices + SkillSpector)
 
 **Changes:**

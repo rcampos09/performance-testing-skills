@@ -15,7 +15,7 @@ compatibility: "Claude Code, Cursor, Windsurf. Tool-agnostic: works with output 
 model: sonnet
 metadata:
   author: rcampos
-  version: "1.3"
+  version: "1.4"
   tags: [performance-testing, load-testing, reporting, bottleneck-analysis, stakeholder-communication]
 ---
 
@@ -38,14 +38,14 @@ After completing Steps 1-3, deliver two artifacts:
 2. **Business Report** for stakeholders: business impact framing, risk rating,
    and recommended decisions, with no raw percentile numbers.
 
-Deliver only the report the reader needs when Group A (Step 1) shows a single audience.
+Deliver only the report the reader needs when the audience is known and single. When the user only asks what the results mean, deliver the analysis (Steps 2-3) and offer the reports.
 
 ## Workflow
 
 Copy this checklist and tick it off:
 
 ```
-- [ ] 1. Gather results: ask the Group A questions and wait for the answers
+- [ ] 1. Read the results, infer tool, test type and completion, and note assumptions (ask first only if there are no numbers or only averages)
 - [ ] 2. Triage in the fixed order of 2.0, then analyze (2.1-2.7)
 - [ ] 3. Classify every finding by severity
 - [ ] 4. Draft the report(s) from references/REPORT-TEMPLATES.md
@@ -65,39 +65,31 @@ paths and URLs from results when the user explicitly asks.
 
 ---
 
-## Step 1 — Gather the Results
+## Step 1 — Read the Results and State Assumptions
 
-Do not jump straight to analysis. First ask the questions below, grouped logically.
-Wait for answers before proceeding. The goal is to understand the results *from the
-perspective of someone who already ran the test* — not to plan a new one.
+Analyze first. When the user has pasted results, do not hold the analysis behind
+questions: read the data, run Steps 2-3 with what is there, and write down every
+assumption you had to make. Put at most three questions after the analysis, and
+only ones whose answer would change a conclusion.
 
-### Group A — Always ask (every analysis session)
+Infer these from the pasted data or the user's words instead of asking:
 
-Ask these first, even if the user has already pasted raw output:
+- **Tool and test type:** from the output format and the load shape (steady, stepped, spike, long soak).
+- **Did the test complete?** Compare the target load with the load reached, and the planned duration with the actual one. Say so when the results look partial.
+- **Audience:** when it is not stated, deliver the technical analysis and offer the business report at the end.
+- **SLA targets:** use the ones given. If none were given, apply the defaults p95 < 1000ms and error rate < 1%, and state that you assumed them.
 
-1. **Tool and test type:** Which tool generated this report? (k6, Gatling, Locust, JMeter, Artillery, other) — and what type of test was it? (Load, Stress, Spike, Endurance, Smoke)
-2. **Did the test complete?** Did it run the full configured duration and reach the target user count / RPS? If not, the results may be partial or unreliable.
-3. **Who will read the report?** Engineers and QA only? A manager or team lead? Business stakeholders or executives? — This determines whether to produce a technical report, a business report, or both.
+Ask before analyzing only when a conclusion would be unreliable without the answer:
 
-### Group B — Ask only if missing from the pasted output
+- **No results at all:** the user describes a test but pasted no numbers.
+- **Only averages:** no percentiles (p95 or p99). Averages hide the tail, so ask for percentiles before concluding anything about user experience.
 
-Ask only what is not already present in the data the user shared:
+Ask after the analysis, when it applies:
 
-- **Percentiles:** Do you have p95 and p99, or only the average/mean?
-- **SLA targets:** What were the pass/fail thresholds? (e.g., p95 < 800ms, error rate < 1%) — If none were defined, ask: what response time would be unacceptable for your users?
-- **Error details:** Did the errors have a specific message? (timeout, connection refused, 5xx, assertion failure) — The error type changes the diagnosis.
-
-### Group C — Ask when the output shows something suspicious
-
-Ask these only when the analysis reveals a finding that needs more context:
-
-- **Infrastructure data:** Was any monitoring active during the test? (CPU, memory, DB metrics, APM) — Without this, bottleneck hypotheses cannot be confirmed.
-- **Baseline:** Do you have results from a previous run of the same test? — Required for regression detection.
-- **Infra events:** Did anything unusual happen during the test? (deployment, restart, alert, external incident)
-
-**Rule:** Never proceed to Step 2 with only average/mean data and no percentiles, and no SLA targets.
-If the user cannot provide SLAs, use industry defaults: p95 < 1000ms, error rate < 1%, and state this assumption explicitly in the report.
-
+- **Error details:** the message behind the errors (timeout, connection refused, 5xx, assertion failure) changes the diagnosis.
+- **Infrastructure data:** CPU, memory, database or APM metrics from the test window; without them, bottleneck explanations stay hypotheses.
+- **Baseline:** a previous run of the same test, needed to detect a regression.
+- **Infra events:** a deployment, restart or incident during the test.
 
 Load a reference only when its trigger applies:
 
