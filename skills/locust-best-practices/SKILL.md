@@ -14,7 +14,7 @@ compatibility: "Claude Code, Cursor, Windsurf. Requires Python 3.11+ (the requir
 model: sonnet
 metadata:
   author: rcampos
-  version: "1.3"
+  version: "1.3.1"
   tags: [locust, load-testing, performance, python]
 ---
 

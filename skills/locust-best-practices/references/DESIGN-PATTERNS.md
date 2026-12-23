@@ -101,7 +101,7 @@ from pathlib import Path
 from locust import HttpUser, between, events, task
 
 # ── Load once per process, read-only ───────────────────────────────────────
-DATA_FILE = Path(__file__).parent / "data" / "users.csv"   # not relative to the working directory
+DATA_FILE = Path(os.environ.get("DATA_FILE") or Path(__file__).parent / "data" / "users.csv")   # not relative to the working directory
 with open(DATA_FILE, newline="", encoding="utf-8") as f:
     USERS = list(csv.DictReader(f))
 
