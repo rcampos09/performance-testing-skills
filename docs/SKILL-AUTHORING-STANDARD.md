@@ -66,6 +66,7 @@ Things that triggered findings in this repo, and what to do instead:
 - Avoid unpinned `npx <package>` in instructions (rule RP1); pin a version or use the project's own script.
 - A double-quoted phrase inside bold text (`**"like this"**`) stopped the scanner's parser for the rest of the file (rule AE1). Use a code span instead.
 - Rule AE1 ("referenced artifact not completely inspected") is a coverage gap, not a risk. CI ignores it, but try to find its cause before accepting it.
+- JavaScript template literals (`${...}` inside backticks) in code blocks make the parser report an unresolved expansion boundary (AE1) for the file. It is not tied to one line: rewriting only the flagged lines moves the diagnostic elsewhere, and only removing every `${` clears it. `k6-best-practices` accepts this rather than weaken idiomatic examples; in other skills prefer plain string concatenation if the code reads the same.
 
 ## Release checklist
 - [ ] `python scripts/validate_skills.py` passes
