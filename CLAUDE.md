@@ -146,12 +146,15 @@ Create a workspace at ~/skill-creator-workspace/<skill-name>-iteration-1
 
 **After reviewing results**, fix the specific assertion gap in SKILL.md, bump the `version` in frontmatter, commit, and re-run to confirm the fix.
 
-**Baseline benchmarks (reference, measured on earlier versions: k6 1.3 and Gatling 1.1; the current versions have not been re-benchmarked):**
+**Baseline benchmarks (single run per eval, so differences under ~20pp are noise; only gatling has been re-measured on the current version, the others are older measurements):**
 
 | Skill | With skill | Without skill | Delta |
 |---|---|---|---|
-| `k6-best-practices` v1.3 | 95% | 79% | +16pp |
-| `gatling-best-practices` v1.1 | 95.8% | 59.8% | +36pp |
+| `gatling-best-practices` v1.2.2 (7 evals, blind grader agents) | 97.2% | 83.3% | +13.9pp |
+| `k6-best-practices` v1.3 (older) | 95% | 79% | +16pp |
+| `gatling-best-practices` v1.1 (older) | 95.8% | 59.8% | +36pp |
+
+The older rows used an earlier model and stricter, less direct assertions, so they are not comparable with the newest row. Use the `grader` agent from skill-creator and grade blind; grading your own outputs biases the result.
 
 ## Installing Skills
 
