@@ -162,6 +162,13 @@ locust -f locustfile.py --master --headless \
 locust -f - --worker --master-host 10.0.0.1 --processes 4
 ```
 
+**What `-f -` does and does not send.** The worker receives only the locustfile itself, saved in a temporary directory. Data files and `import`s of your own modules are not sent, and `__file__` points to that temporary directory. Two ways to run safely:
+
+- Put the project (locustfile, `data/`, helper modules) on every worker machine and start the worker with `-f locustfile.py` from that folder. This is the default choice.
+- Use `-f -` only for a single-file locustfile with no local imports. If it reads a CSV, give the path through an environment variable that every worker sets, as `DATA_FILE` in `DESIGN-PATTERNS.md`, Pattern 2.
+
+Otherwise the worker crashes at import (`FileNotFoundError` or `ModuleNotFoundError`) and the master keeps logging `Waiting for workers to be ready, 0 of N connected` until you stop it.
+
 **Key distributed flags:**
 
 | Flag | Used on | Description |

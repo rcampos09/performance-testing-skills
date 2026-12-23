@@ -1,6 +1,8 @@
 # scaffold.ps1 — Scaffolds a new Gatling project from scratch (Windows PowerShell).
 # Usage: .\scaffold.ps1
 # Requires PowerShell 5.1+ or PowerShell Core 7+
+# NOT TESTED: this script was never run on Windows (the Java, Kotlin and Scala paths mirror scaffold.sh,
+# which was run). Check the generated project builds before relying on it.
 
 param()
 Set-StrictMode -Version Latest

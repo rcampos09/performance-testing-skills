@@ -10,6 +10,12 @@ Format: `[version] — date | benchmark results | key findings | what was fixed`
 
 ## locust-best-practices
 
+### [1.3.1] — 2026-12-23 (distributed runs checked as separate processes)
+
+Master and workers were run as separate processes on one machine (`--master`, `--worker`, `--expect-workers`, `--master-port`) against a local server. Not run: separate machines, so network and firewall behavior is untested. Results:
+- Works as documented: 4 users across 2 workers used 4 different CSV rows, with and without `WORKER_COUNT` (the worker receives `expect_workers` from the master); 2 worker commands with `--processes 2` each satisfied `--expect-workers 4` and shared the rows correctly; the master exited 0.
+- **Documentation gap, now fixed:** with `-f -` the worker gets only the locustfile, saved in a temporary directory. The CSV path built from `__file__` pointed to that directory, the worker crashed with `FileNotFoundError`, and the master waited forever on "0 of 2 connected". The same happens with an `import` of a local module (`ModuleNotFoundError`). `RUNNING.md` now says what `-f -` sends and recommends running `-f locustfile.py` with the project on each worker; `DESIGN-PATTERNS.md` Pattern 2 takes the CSV path from `DATA_FILE` when set (verified with `-f -` workers started in an empty directory).
+
 ### [1.3] — 2026-12-22 (standards alignment + guidance verified by running it)
 
 **Repeated runs (3 per eval, 4 evals that showed a gap):** with skill 91.2%, without 68.4%, +22.8pp on those evals; the CSV parameterization eval varied most without the skill (2, 1 and 3 of 4).
@@ -134,6 +140,10 @@ Improved `open()` error distinction, import ordering, TS setup, and modular trig
 ---
 
 ## gatling-best-practices
+
+### [1.2.3] — 2026-12-23 (documentation)
+
+- `scaffold.ps1` and the PowerShell line in `SKILL.md` now say plainly that the script was never run on Windows; it will not be tested, so check the generated project before relying on it.
 
 ### [1.2.2] — 2026-12-22 (Scala `asJson` fix + benchmark pilot)
 

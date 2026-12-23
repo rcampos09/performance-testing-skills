@@ -14,7 +14,7 @@ compatibility: "Claude Code, Cursor, Windsurf. Supports all 5 Gatling languages:
 model: sonnet
 metadata:
   author: rcampos
-  version: "1.2.2"
+  version: "1.2.3"
   tags: [gatling, load-testing, performance, java, kotlin, scala, javascript, typescript]
 ---
 
@@ -77,7 +77,7 @@ terminal; do NOT attempt to execute it with the Bash tool:
 # macOS / Linux (also WSL or Git Bash on Windows)
 bash scripts/scaffold.sh
 
-# Windows PowerShell — Java, Kotlin, Scala only
+# Windows PowerShell — Java, Kotlin, Scala only. Not tested on Windows: check the generated project
 .\scripts\scaffold.ps1
 ```
 
