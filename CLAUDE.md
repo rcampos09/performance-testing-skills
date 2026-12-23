@@ -158,6 +158,8 @@ Create a workspace at ~/skill-creator-workspace/<skill-name>-iteration-1
 
 (*) v1.3 scored 83.3% against 86.4%, below the model alone, because it asked questions before analyzing; v1.4 fixed that and only evals 1, 5, 7 and 11 were re-run.
 
+**Repeated runs (3 per eval) on the evals where the first run showed a difference:** the scores were nearly identical from run to run (most evals gave the same score all three times), so the gaps are systematic, not run-to-run noise. On those evals only: strategy 100% vs 71.7% (+28.3pp, 6 evals), report-analysis 100% vs 72.0% (+28.0pp, 5), locust 91.2% vs 68.4% (+22.8pp, 4), gatling 98.5% vs 80.3% (+18.2pp, 4), k6 95.5% vs 83.3% (+12.1pp, 4). Because those evals were picked for showing a gap, these figures overstate the whole-suite delta; averaging them back into the full suites gives strategy +21.2pp, gatling +11.1pp, report-analysis +10.6pp, k6 +7.8pp, locust +7.3pp (the evals with no gap in run 1 were not repeated).
+
 Results before this table (k6 1.3: +16pp, Gatling 1.1: +36pp) used an earlier model and less direct assertions, so they are not comparable. Grade blind with the `grader` agent; grading your own outputs biases the result.
 
 ## Installing Skills
