@@ -12,6 +12,8 @@ Format: `[version] — date | benchmark results | key findings | what was fixed`
 
 ### [1.3] — 2026-12-22 (standards alignment + guidance verified by running it)
 
+**Repeated runs (3 per eval, 4 evals that showed a gap):** with skill 91.2%, without 68.4%, +22.8pp on those evals; the CSV parameterization eval varied most without the skill (2, 1 and 3 of 4).
+
 **Benchmark of v1.3 (13 evals, 1 run each, blind grader agents):** with skill 54/59 (91.5%), without skill 49/59 (83.1%), +8.4pp. The skill scored higher in 5 evals, equal in 8 and lower in none; the largest gap was CSV parameterization (4/4 against 2/4).
 
 Every example and claim was run against Locust 2.48.0 with local HTTP, WebSocket and gRPC servers. What failed or was wrong:
@@ -75,6 +77,8 @@ Every example and claim was run against Locust 2.48.0 with local HTTP, WebSocket
 
 ### [1.5] — 2026-12-22 (standards alignment: Anthropic best practices + SkillSpector)
 
+**Repeated runs (3 per eval, 4 evals that showed a gap):** with skill 95.5%, without 83.3%, +12.1pp on those evals; scores were stable across runs.
+
 **Benchmark of v1.5 (6 evals, 1 run each, blind grader agents):** with skill 33/34 (97.1%), without skill 29/34 (85.3%), +11.8pp. The model alone missed `sleep()` between requests, the three check/threshold mechanisms, the `preAllocatedVUs` formula and the fact that `open()` only works in the init context. Eval 6 `bundler_optional_and_pinned` failed in both configurations because no answer gave an unversioned command and none gave a pinned one; the assertion was over-specific and now only requires a pinned version when an esbuild command is given.
 
 **Changes:**
@@ -133,6 +137,8 @@ Improved `open()` error distinction, import ordering, TS setup, and modular trig
 
 ### [1.2.2] — 2026-12-22 (Scala `asJson` fix + benchmark pilot)
 
+**Repeated runs (3 per eval, 4 evals that showed a gap):** with skill 98.5%, without 80.3%, +18.2pp on those evals; scores were stable across runs.
+
 **Benchmark pilot (v1.2.1, 6 evals, 1 run each, Sonnet 5.5 executors, graded blind by skill-creator's grader agent):** with skill 31/32 (96.9%), without skill 27/32 (84.4%), +12.5pp. With one run per eval this is below the ~20pp noise threshold, so it shows the skill does not hurt, not that it helps by a measured margin. No assertion passed without the skill and failed with it. Without the skill the model already satisfied most assertions (Kotlin/Gradle, env variables and the Gradle plugin error scored the same); the differences were in what the assertions did not measure: a wrong import (`status` from the core package) and a file name Gatling would not discover in the TypeScript migration, a `pause()` missing from the fixed scenario, older Gatling and plugin versions.
 
 **Benchmark of v1.2.2 with the corrected 7 evals (1 run each, blind grader agents):** with skill 35/36 (97.2%), without skill 30/36 (83.3%), +13.9pp. Evals 1, 3, 4, 5 and 6 reused the responses from the pilot (the v1.2.2 change only touches the Scala note); eval 2 with skill and eval 7 were rerun. Again below the ~20pp noise threshold for a single run, but the direction is consistent: the skill scored higher in 4 of 7 evals, equal in 3, lower in none. Without the skill the model missed: a `pause()` in the fixed scenario (eval 2), a response-body check (eval 1), correct imports plus a discoverable `*.gatling.ts` file and `tsconfig.json` (eval 3), and an explicit statement that `process.env` is unavailable (eval 5). Eval 7 did not discriminate (both answers used `.asJson` correctly) and one of its assertions wrongly required Scala imports; that assertion now only checks the parentheses.
@@ -190,6 +196,8 @@ Improved `open()` error distinction, import ordering, TS setup, and modular trig
 ## performance-testing-strategy
 
 ### [1.4] — 2026-12-22 (standards alignment + formulas checked by measurement)
+
+**Repeated runs (3 per eval, 6 evals that showed a gap):** with skill 100%, without 71.7%, +28.3pp on those evals; whole-suite estimate +21.2pp.
 
 **Benchmark of v1.4 (8 evals, 1 run each, blind grader agents):** with skill 42/44 (95.5%), without skill 33/44 (75.0%), +20.5pp, the only skill above the single-run noise threshold. Without the skill the model skipped the smoke test before endurance or regression tests and put tool-specific code (a k6 script) into the strategy. Eval 1 `sizes_load_at_200_users` and `sizes_spike_at_3x` failed in both configurations because they were wrong: the expected traffic is 3x the normal 200, so the load test is sized at 600 and the spike goes above it, which is what both answers did. Rewritten as `sizes_load_at_expected_peak` and `spike_goes_beyond_expected_peak`; not re-graded.
 
@@ -257,6 +265,8 @@ Added test type tags to metadata.
 
 
 ### [1.4] — 2026-12-22 (analyze first, ask later)
+
+**Repeated runs (3 per eval, 5 evals that showed a gap):** with skill 100%, without 72.0%, +28.0pp on those evals; each of the 5 evals scored the same in all three runs, with and without the skill.
 
 **Benchmark of v1.3 (14 evals, 1 run each, blind grader agents):** with skill 55/66 (83.3%), without skill 57/66 (86.4%), the only skill of the five that scored below the model alone. Cause: Step 1 said "Do not jump straight to analysis", "ask these first, even if the user has already pasted raw output" and "wait for answers", so a one-shot question with complete pasted data got only questions back (eval 5, a full stress-test table: 0/5; eval 1: 2/5).
 
